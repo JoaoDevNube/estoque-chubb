@@ -39,6 +39,14 @@ function toBool(v) {
   return null;
 }
 
+function toNumber(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number') return v;
+  const s = String(v).trim().replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(,|$))/g, '').replace(',', '.');
+  const n = parseFloat(s);
+  return Number.isNaN(n) ? null : n;
+}
+
 // alias -> campo canônico, por tipo de base
 const SCHEMAS = {
   inventario: {
@@ -94,6 +102,50 @@ const SCHEMAS = {
     },
     required: ['colaborador'],
   },
+  garantia: {
+    fields: {
+      patrimonio: ['ativo', 'patrimonio'],
+      marca: ['marca'],
+      modelo: ['modelo'],
+      serial: ['serial', 'sn'],
+      lan_id: ['idfunc', 'idusuario', 'lanid'],
+      colaborador: ['funcionario', 'nome'],
+      motivo: ['motivo'],
+      enviado_assistencia: { aliases: ['enviadoparaassistencia', 'enviadoassistencia'], bool: true },
+      chamado_fabricante: ['ndochamadolenovo', 'chamadolenovo', 'chamadofabricante', 'chamado'],
+      retorno: ['retorno'],
+      cobertura_garantia: { aliases: ['coberturagarantia'], bool: true },
+      custo: { aliases: ['custo'], number: true },
+    },
+    required: ['serial'],
+  },
+  furto: {
+    fields: {
+      data_ocorrencia: { aliases: ['data'], date: true },
+      patrimonio: ['ativo', 'patrimonio'],
+      status: ['status'],
+      hostname: ['hostname'],
+      lan_id: ['login', 'idusuario', 'lanid'],
+      colaborador: ['nome', 'colaborador'],
+      evitavel: { aliases: ['evitavel'], bool: true },
+      motivo: ['motivo'],
+      baixa_realizada: { aliases: ['baixarealizada'], bool: true },
+      chamado: ['chamado'],
+      ocorrencia: ['ocorrencia'],
+    },
+    required: ['patrimonio'],
+  },
+  cabos: {
+    fields: {
+      modelo: ['modelo'],
+      chamado: ['chamado'],
+      setor: ['setor'],
+      mesa: ['mesa'],
+      andar: ['andar'],
+      data_troca: ['data'],
+    },
+    required: ['modelo'],
+  },
 };
 
 function scoreSheetForSchema(headerRowNormalized, schema) {
@@ -111,6 +163,7 @@ function mapRow(rawRow, headerMap, schema) {
     const aliases = Array.isArray(def) ? def : def.aliases;
     const isDate = !Array.isArray(def) && def.date;
     const isBool = !Array.isArray(def) && def.bool;
+    const isNumber = !Array.isArray(def) && def.number;
     let raw = null;
     for (const alias of aliases) {
       const col = headerMap[alias];
@@ -118,6 +171,7 @@ function mapRow(rawRow, headerMap, schema) {
     }
     if (isDate) out[canon] = toISODate(raw);
     else if (isBool) out[canon] = toBool(raw);
+    else if (isNumber) out[canon] = toNumber(raw);
     else out[canon] = (raw === null || raw === undefined) ? null : String(raw).trim();
   });
   return out;

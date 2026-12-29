@@ -2,7 +2,26 @@ import { supa } from './supa.js';
 import { latestUpload } from './crosscheck.js';
 import { el, fmtPct, fmtDate, diasUteis } from './ui.js';
 
-let chartRef = null;
+const chartRefs = new Map(); // canvasId -> instância Chart.js (várias podem coexistir na página)
+
+// Paleta categórica (identidade), ordem fixa — nunca reordenar por valor nem
+// por rank. Cada categoria de desvio sempre cai no mesmo slot, em qualquer
+// gráfico. Categorias além da 8ª (não deveria acontecer na prática) caem em
+// "outros" (cinza), em vez de gerar uma 9ª cor indistinguível.
+const CATEGORY_SLOTS = {
+  usuario: '--cat-1', status: '--cat-2', patrimonio: '--cat-3',
+  localizacao: '--cat-4', movimentacao: '--cat-5',
+  emprestimo_devolucao: '--cat-6', regularizacao: '--cat-7',
+};
+const CATEGORY_LABEL = {
+  usuario: 'Usuário', status: 'Status', patrimonio: 'Patrimônio',
+  localizacao: 'Localização', movimentacao: 'Movimentação',
+  emprestimo_devolucao: 'Empréstimo/devolução', regularizacao: 'Regularização',
+};
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function corDaCategoria(cat) {
+  return cssVar(CATEGORY_SLOTS[cat] || '--chart-axis');
+}
 
 export function initDashboard() {
   render();
@@ -10,8 +29,9 @@ export function initDashboard() {
 }
 
 function kpiCard(label, value, kindClass, meta, note) {
+  const dotClass = kindClass || 'neutro';
   return el('div', { class: 'card kpi-card' }, [
-    el('span', { class: 'kpi-label' }, [label]),
+    el('span', { class: 'kpi-label' }, [el('span', { class: 'kpi-dot ' + dotClass }), label]),
     el('span', { class: 'kpi-value' + (kindClass ? ' ' + kindClass : '') }, [value]),
     meta ? el('span', { class: 'kpi-meta' }, [meta]) : null,
     note ? el('span', { class: 'kpi-note' }, [note]) : null,
@@ -39,21 +59,31 @@ async function render() {
   root.appendChild(el('div', { class: 'empty-state' }, ['Calculando indicadores…']));
 
   try {
-    const [upInv, desvios, emprestimos, checklist, cronograma] = await Promise.all([
+    const [upInv, upGarantia, upFurto, upCabos, desvios, emprestimos, checklist, cronograma] = await Promise.all([
       latestUpload('inventario'),
+      latestUpload('garantia'),
+      latestUpload('furto'),
+      latestUpload('cabos'),
       supa.from('desvios').select('*').then(r => { if (r.error) throw r.error; return r.data; }),
       supa.from('emprestimos').select('*').then(r => { if (r.error) throw r.error; return r.data; }),
       supa.from('checklist_armazenamento').select('*').order('data_vistoria', { ascending: false }).then(r => { if (r.error) throw r.error; return r.data; }),
       supa.from('auditoria_cronograma').select('*').order('created_at', { ascending: false }).limit(1).then(r => { if (r.error) throw r.error; return r.data; }),
     ]);
 
-    const invItens = upInv ? (await supa.from('inventario_itens').select('*').eq('upload_id', upInv.id)).data : [];
+    const itensDoLote = async (tabela, upload) => upload ? (await supa.from(tabela).select('*').eq('upload_id', upload.id)).data || [] : [];
+    const [invItens, garantiaItens, furtoItens, cabosItens] = await Promise.all([
+      itensDoLote('inventario_itens', upInv),
+      itensDoLote('garantia_itens', upGarantia),
+      itensDoLote('furto_itens', upFurto),
+      itensDoLote('cabos_itens', upCabos),
+    ]);
 
     root.innerHTML = '';
     root.appendChild(buildInventarioBlock(invItens, desvios));
     root.appendChild(buildDesviosBlock(desvios));
     root.appendChild(buildGovernancaBlock(desvios));
     root.appendChild(buildManuaisBlock(emprestimos, checklist, cronograma));
+    root.appendChild(buildComplementaresBlock(garantiaItens, furtoItens, cabosItens));
   } catch (e) {
     console.error(e);
     root.innerHTML = '';
@@ -121,27 +151,98 @@ function buildDesviosBlock(desvios) {
     `${reincidentes} de ${total}`, 'Meta ≤5% · alerta >10%'));
   wrap.appendChild(grid);
 
-  wrap.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['Desvios por categoria'])]));
-  const chartCard = el('div', { class: 'card' }, [el('canvas', { id: 'chart-categorias', height: '90' })]);
-  wrap.appendChild(chartCard);
-  queueMicrotask(() => drawCategoriaChart(porCategoria, total));
+  wrap.appendChild(el('div', { class: 'section-title' }, [
+    el('h2', {}, ['Desvios por categoria']),
+    el('span', { class: 'hint' }, [total ? `${total} identificados no total` : '']),
+  ]));
+  const cats = Object.keys(porCategoria);
+  wrap.appendChild(chartCard('chart-categorias', cats.map(c => CATEGORY_LABEL[c] || c), cats.map(c => porCategoria[c]), cats.map(corDaCategoria), { unidade: 'desvio(s)', total }));
   return wrap;
 }
 
-function drawCategoriaChart(porCategoria, total) {
-  const ctx = document.getElementById('chart-categorias');
+// Plugin leve que escreve o valor no topo de cada barra (rótulo direto —
+// tooltip nunca é o único jeito de ler o número).
+const valueLabelPlugin = {
+  id: 'valueLabel',
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart;
+    const meta = chart.getDatasetMeta(0);
+    ctx.save();
+    ctx.fillStyle = cssVar('--text');
+    ctx.font = '600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    meta.data.forEach((bar, i) => {
+      const value = chart.data.datasets[0].data[i];
+      if (value === 0 || value == null) return;
+      ctx.fillText(String(value), bar.x, bar.y - 6);
+    });
+    ctx.restore();
+  },
+};
+
+// Card com um gráfico de barras (categoria = identidade, cor fixa por item)
+// + legenda própria abaixo. Reaproveitado por desvios, garantia, furto, cabos.
+function chartCard(canvasId, labels, values, colors, { unidade = '', total = null } = {}) {
+  const chartWrap = el('div', { class: 'chart-wrap' }, [el('canvas', { id: canvasId })]);
+  const legend = el('div', { class: 'chart-legend', id: canvasId + '-legend' });
+  const card = el('div', { class: 'card chart-card' }, [chartWrap, legend]);
+  queueMicrotask(() => desenharGraficoBarras(canvasId, labels, values, colors, { unidade, total }));
+  return card;
+}
+
+function desenharGraficoBarras(canvasId, labels, values, colors, { unidade, total }) {
+  const ctx = document.getElementById(canvasId);
+  const legendEl = document.getElementById(canvasId + '-legend');
   if (!ctx) return;
-  if (chartRef) chartRef.destroy();
-  const labels = Object.keys(porCategoria);
-  const values = Object.values(porCategoria);
-  chartRef = new Chart(ctx, {
+  if (chartRefs.has(canvasId)) chartRefs.get(canvasId).destroy();
+
+  if (!labels.length) {
+    ctx.replaceWith(el('div', { class: 'empty-state', id: canvasId }, ['Sem dados ainda.']));
+    legendEl.innerHTML = '';
+    return;
+  }
+
+  const gridColor = cssVar('--chart-grid');
+  const axisColor = cssVar('--chart-axis');
+  const inkMuted = cssVar('--chart-ink-2');
+
+  const chart = new Chart(ctx, {
     type: 'bar',
-    data: { labels, datasets: [{ label: 'Desvios', data: values, backgroundColor: '#150F90' }] },
+    data: { labels, datasets: [{ data: values, backgroundColor: colors, barThickness: 22, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom' }] },
+    plugins: [valueLabelPlugin],
     options: {
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${c.raw} (${total ? ((c.raw / total) * 100).toFixed(0) : 0}%)` } } },
-      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+      layout: { padding: { top: 18 } },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (c) => `${c.raw} ${unidade}${total ? ` (${((c.raw / total) * 100).toFixed(0)}% do total)` : ''}` } },
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { precision: 0, color: inkMuted }, grid: { color: gridColor, drawTicks: false }, border: { color: axisColor } },
+        x: { ticks: { color: inkMuted }, grid: { display: false }, border: { color: axisColor } },
+      },
     },
   });
+  chartRefs.set(canvasId, chart);
+
+  legendEl.innerHTML = '';
+  labels.forEach((label, i) => {
+    legendEl.appendChild(el('span', { class: 'chart-legend-item' }, [
+      el('span', { class: 'chart-legend-swatch', style: `background:${colors[i]}` }),
+      `${label} (${values[i]})`,
+    ]));
+  });
+}
+
+// Cor estável pra categorias "abertas" (texto livre, tipo "motivo"): ordena
+// alfabético pra ordem não pular a cada render, usa os mesmos 8 slots fixos
+// e dobra o resto em "Outros" (cinza) em vez de gerar uma 9ª cor.
+function coresParaChavesAbertas(chaves) {
+  const slots = ['--cat-1', '--cat-2', '--cat-3', '--cat-4', '--cat-5', '--cat-6', '--cat-7', '--cat-8'];
+  const ordenadas = [...chaves].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const mapa = new Map();
+  ordenadas.forEach((chave, i) => mapa.set(chave, cssVar(i < slots.length ? slots[i] : '--chart-axis')));
+  return mapa;
 }
 
 function buildGovernancaBlock(desvios) {
@@ -204,5 +305,79 @@ function buildManuaisBlock(emprestimos, checklist, cronogramaRows) {
     checklist.length ? `Última vistoria: ${fmtDate(dataVistoria)}${armazenamentoCriticoFalho ? ' · requisito crítico reprovado!' : ''}` : '',
     'Meta ≥95% · críticos devem ser 100%'));
   wrap.appendChild(grid);
+  return wrap;
+}
+
+function contarPorChave(itens, campo) {
+  const mapa = {};
+  itens.forEach(i => {
+    const chave = (i[campo] || '').toString().trim() || 'Não informado';
+    mapa[chave] = (mapa[chave] || 0) + 1;
+  });
+  return mapa;
+}
+
+function buildComplementaresBlock(garantiaItens, furtoItens, cabosItens) {
+  const wrap = el('div', {});
+  wrap.appendChild(el('div', { class: 'section-title' }, [
+    el('h2', {}, ['5. Garantia, furto e cabos']),
+    el('span', { class: 'hint' }, ['Bases complementares do inventário']),
+  ]));
+
+  // --- Garantia ---
+  const totalGarantia = garantiaItens.length;
+  const comCobertura = garantiaItens.filter(g => g.cobertura_garantia === true).length;
+  const custoForaGarantia = garantiaItens
+    .filter(g => g.cobertura_garantia === false && typeof g.custo === 'number')
+    .reduce((soma, g) => soma + g.custo, 0);
+  const coberturaPct = totalGarantia ? (comCobertura / totalGarantia) * 100 : null;
+
+  const grid1 = el('div', { class: 'grid grid-3' });
+  grid1.appendChild(kpiCard('Casos de garantia', totalGarantia ? String(totalGarantia) : '—', 'neutro', '', ''));
+  grid1.appendChild(kpiCard('Com cobertura do fabricante', totalGarantia ? fmtPct(coberturaPct) : '—',
+    tier(coberturaPct ?? 0, 60, 30), `${comCobertura} de ${totalGarantia}`, ''));
+  grid1.appendChild(kpiCard('Custo fora de garantia', totalGarantia ? custoForaGarantia.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—',
+    custoForaGarantia > 0 ? 'warn' : 'ok', '', 'Soma do campo Custo quando não há cobertura'));
+  wrap.appendChild(grid1);
+
+  const motivosGarantia = contarPorChave(garantiaItens, 'motivo');
+  const coresGarantia = coresParaChavesAbertas(Object.keys(motivosGarantia));
+  const chavesGarantia = [...coresGarantia.keys()];
+  wrap.appendChild(el('div', { class: 'section-title' }, [el('h3', {}, ['Garantia — motivos mais comuns'])]));
+  wrap.appendChild(chartCard('chart-garantia-motivo', chavesGarantia, chavesGarantia.map(c => motivosGarantia[c]), chavesGarantia.map(c => coresGarantia.get(c)), { unidade: 'caso(s)', total: totalGarantia }));
+
+  // --- Furto ---
+  const totalFurto = furtoItens.length;
+  const evitaveis = furtoItens.filter(f => f.evitavel === true).length;
+  const comBaixa = furtoItens.filter(f => f.baixa_realizada === true).length;
+  const evitavelPct = totalFurto ? (evitaveis / totalFurto) * 100 : null;
+  const baixaPct = totalFurto ? (comBaixa / totalFurto) * 100 : null;
+
+  const grid2 = el('div', { class: 'grid grid-3' });
+  grid2.appendChild(kpiCard('Casos de furto', totalFurto ? String(totalFurto) : '—', 'neutro', '', ''));
+  grid2.appendChild(kpiCard('Considerados evitáveis', totalFurto ? fmtPct(evitavelPct) : '—',
+    tierInverso(evitavelPct ?? 0, 30, 60), `${evitaveis} de ${totalFurto}`, ''));
+  grid2.appendChild(kpiCard('Com baixa patrimonial realizada', totalFurto ? fmtPct(baixaPct) : '—',
+    tier(baixaPct ?? 0, 90, 70), `${comBaixa} de ${totalFurto}`, ''));
+  wrap.appendChild(grid2);
+
+  const motivosFurto = contarPorChave(furtoItens, 'motivo');
+  const coresFurto = coresParaChavesAbertas(Object.keys(motivosFurto));
+  const chavesFurto = [...coresFurto.keys()];
+  wrap.appendChild(el('div', { class: 'section-title' }, [el('h3', {}, ['Furto — motivos mais comuns'])]));
+  wrap.appendChild(chartCard('chart-furto-motivo', chavesFurto, chavesFurto.map(c => motivosFurto[c]), chavesFurto.map(c => coresFurto.get(c)), { unidade: 'caso(s)', total: totalFurto }));
+
+  // --- Cabos ---
+  const totalCabos = cabosItens.length;
+  const porSetor = contarPorChave(cabosItens, 'setor');
+  const coresSetor = coresParaChavesAbertas(Object.keys(porSetor));
+  const chavesSetor = [...coresSetor.keys()];
+
+  wrap.appendChild(el('div', { class: 'section-title' }, [
+    el('h3', {}, ['Cabos — trocas por setor']),
+    el('span', { class: 'hint' }, [totalCabos ? `${totalCabos} trocas registradas` : '']),
+  ]));
+  wrap.appendChild(chartCard('chart-cabos-setor', chavesSetor, chavesSetor.map(c => porSetor[c]), chavesSetor.map(c => coresSetor.get(c)), { unidade: 'troca(s)', total: totalCabos }));
+
   return wrap;
 }

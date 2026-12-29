@@ -5,11 +5,20 @@ import { el, toast, fmtDateTime } from './ui.js';
 
 const BASES = [
   { tipo: 'inventario', titulo: 'Controle de Inventário', tabela: 'inventario_itens',
-    dica: 'Serial, patrimônio, status, responsável, filial…' },
+    dica: 'Serial, patrimônio, status, responsável, filial…', cruzamento: true },
   { tipo: 'novos_usuarios', titulo: 'Novos Usuários', tabela: 'novos_usuarios_itens',
-    dica: 'Colaborador, LAN ID, serial entregue, termo…' },
+    dica: 'Colaborador, LAN ID, serial entregue, termo…', cruzamento: true },
   { tipo: 'desligamento', titulo: 'Desligamento', tabela: 'desligamento_itens',
-    dica: 'Colaborador, LAN ID, status de recolhimento, serial…' },
+    dica: 'Colaborador, LAN ID, status de recolhimento, serial…', cruzamento: true },
+];
+
+const BASES_COMPLEMENTARES = [
+  { tipo: 'garantia', titulo: 'Garantia', tabela: 'garantia_itens',
+    dica: 'Serial, motivo, cobertura de garantia, custo…' },
+  { tipo: 'furto', titulo: 'Furto', tabela: 'furto_itens',
+    dica: 'Patrimônio, status, evitável?, motivo, baixa realizada…' },
+  { tipo: 'cabos', titulo: 'Cabos', tabela: 'cabos_itens',
+    dica: 'Modelo, setor, mesa, andar, data da troca…' },
 ];
 
 let userId = null;
@@ -19,15 +28,23 @@ export function initUpload(session) {
   const root = document.getElementById('upload-root');
   root.innerHTML = '';
 
-  const grid = el('div', { class: 'grid grid-3' });
-  BASES.forEach(b => grid.appendChild(buildDropzone(b)));
   root.appendChild(el('div', {}, [
     el('h2', {}, ['Enviar bases']),
     el('p', { class: 'kpi-note', style: 'margin-bottom:14px' }, [
-      'Cada envio vira um novo lote (nada é sobrescrito). O cruzamento de desvios roda automaticamente contra o lote mais recente de cada base.',
+      'Cada envio vira um novo lote (nada é sobrescrito). O cruzamento de desvios roda automaticamente contra o lote mais recente de cada base principal.',
     ]),
   ]));
+  const grid = el('div', { class: 'grid grid-3' });
+  BASES.forEach(b => grid.appendChild(buildDropzone(b)));
   root.appendChild(grid);
+
+  root.appendChild(el('div', { class: 'section-title' }, [
+    el('h2', {}, ['Bases complementares']),
+    el('span', { class: 'hint' }, ['Alimentam os visuais de Garantia/Furto/Cabos no Indicadores']),
+  ]));
+  const grid2 = el('div', { class: 'grid grid-3' });
+  BASES_COMPLEMENTARES.forEach(b => grid2.appendChild(buildDropzone(b)));
+  root.appendChild(grid2);
 
   root.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['Histórico de envios'])]));
   root.appendChild(el('div', { class: 'card', id: 'upload-history' }, [spinnerRow()]));
@@ -89,8 +106,11 @@ async function handleFile(file, base, statusEl) {
       if (error) throw error;
     }
 
-    statusEl.innerHTML = '<span class="spinner"></span> Rodando cruzamento de desvios…';
-    const result = await runCrossCheck();
+    let result = null;
+    if (base.cruzamento) {
+      statusEl.innerHTML = '<span class="spinner"></span> Rodando cruzamento de desvios…';
+      result = await runCrossCheck();
+    }
 
     statusEl.innerHTML = '';
     statusEl.appendChild(document.createTextNode(`✓ ${rows.length} linha(s) importadas (aba "${sheetName}").`));
@@ -101,10 +121,14 @@ async function handleFile(file, base, statusEl) {
       aviso.textContent = '⚠ ' + ambiguidade;
       statusEl.appendChild(aviso);
     }
-    if (result.ok) {
-      toast(`Importado! ${result.novos} desvio(s) novo(s) identificado(s)${result.reincidentes ? ` (${result.reincidentes} reincidente(s))` : ''}.`, 'ok');
+    if (result) {
+      if (result.ok) {
+        toast(`Importado! ${result.novos} desvio(s) novo(s) identificado(s)${result.reincidentes ? ` (${result.reincidentes} reincidente(s))` : ''}.`, 'ok');
+      } else {
+        toast(result.message, 'err');
+      }
     } else {
-      toast(result.message, 'err');
+      toast(`${base.titulo}: ${rows.length} linha(s) importadas.`, 'ok');
     }
     renderHistory();
     document.dispatchEvent(new CustomEvent('dados-atualizados'));
@@ -123,7 +147,10 @@ async function renderHistory() {
   if (error) { box.innerHTML = ''; box.appendChild(el('p', {}, ['Erro ao carregar histórico: ' + error.message])); return; }
   if (!data.length) { box.innerHTML = ''; box.appendChild(el('div', { class: 'empty-state' }, ['Nenhum envio ainda.'])); return; }
 
-  const labels = { inventario: 'Inventário', novos_usuarios: 'Novos Usuários', desligamento: 'Desligamento' };
+  const labels = {
+    inventario: 'Inventário', novos_usuarios: 'Novos Usuários', desligamento: 'Desligamento',
+    garantia: 'Garantia', furto: 'Furto', cabos: 'Cabos',
+  };
   box.innerHTML = '';
   data.forEach(u => {
     box.appendChild(el('div', { class: 'upload-row' }, [
