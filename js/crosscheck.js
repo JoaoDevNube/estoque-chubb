@@ -157,11 +157,38 @@ export async function runCrossCheck() {
     if (errIns) throw errIns;
   }
 
+  // --- fecha sozinho (via arquivo) quem não aparece mais no cruzamento ---
+  // Cliente ainda não decidiu se vai tratar desvio pela ferramenta (manual,
+  // tela de Desvios) ou só pelo Excel (sobe base nova, confere resultado) —
+  // então a VOLUMETRIA não pode depender de alguém clicar "regularizado" na
+  // tela. Aqui, todo desvio aberto cuja chave (serial+tipo) não está mais
+  // entre os candidatos DESTA rodada é fechado automaticamente, carimbado
+  // `regularizado_via: 'arquivo'` (distinto do fechamento manual, que grava
+  // 'manual' em js/desvios.js) — rastro de COMO fechou fica, mas a conta de
+  // "quantos desvios em aberto" sempre bate com o que os arquivos mostram
+  // agora, tratando tenha passado ou não pela tela.
+  // Normaliza em maiúsculo nos dois lados — status_divergente/posse_de_desligado
+  // gravam o serial como veio do arquivo (sem força de caixa), então um
+  // reupload com caixa diferente pro mesmo serial não pode virar falso-fechamento.
+  const candidatosKeySet = new Set(candidatos.map(c => (c.serial || '').toUpperCase() + '::' + c.tipo_desvio));
+  const hojeISO = new Date().toISOString().slice(0, 10);
+  const idsParaFechar = (existentes || [])
+    .filter(d => d.status !== 'regularizado' && d.serial && !candidatosKeySet.has(`${d.serial.toUpperCase()}::${d.tipo_desvio}`))
+    .map(d => d.id);
+
+  if (idsParaFechar.length) {
+    const { error: errFechar } = await supa.from('desvios')
+      .update({ status: 'regularizado', data_regularizacao: hojeISO, regularizado_via: 'arquivo', updated_at: new Date().toISOString() })
+      .in('id', idsParaFechar);
+    if (errFechar) throw errFechar;
+  }
+
   return {
     ok: true,
     novos: paraInserir.length,
     ignorados,
     reincidentes: paraInserir.filter(d => d.reincidente).length,
     totalCandidatos: candidatos.length,
+    fechadosPorArquivo: idsParaFechar.length,
   };
 }

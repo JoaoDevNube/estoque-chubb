@@ -152,7 +152,7 @@ async function handleFile(file, base, statusEl) {
     }
     if (result) {
       if (result.ok) {
-        toast(`Importado! ${result.novos} desvio(s) novo(s) identificado(s)${result.reincidentes ? ` (${result.reincidentes} reincidente(s))` : ''}.`, 'ok');
+        toast(`Importado! ${result.novos} desvio(s) novo(s) identificado(s)${result.reincidentes ? ` (${result.reincidentes} reincidente(s))` : ''}${result.fechadosPorArquivo ? ` · ${result.fechadosPorArquivo} regularizado(s) automaticamente (não aparecem mais nos arquivos)` : ''}.`, 'ok');
       } else {
         toast(result.message, 'err');
       }

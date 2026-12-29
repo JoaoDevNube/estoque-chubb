@@ -66,7 +66,7 @@ async function render() {
       try {
         const result = await runCrossCheck();
         toast(result.ok
-          ? `Cruzamento refeito: ${result.novos} desvio(s) novo(s) identificado(s).`
+          ? `Cruzamento refeito: ${result.novos} desvio(s) novo(s) identificado(s)${result.fechadosPorArquivo ? ` · ${result.fechadosPorArquivo} regularizado(s) automaticamente (não aparecem mais nos arquivos)` : ''}.`
           : result.message, result.ok ? 'ok' : 'err');
         document.dispatchEvent(new CustomEvent('dados-atualizados'));
       } catch (err) {
@@ -111,7 +111,16 @@ async function render() {
       el('td', {}, [TIPO_LABEL[d.tipo_desvio] || d.tipo_desvio]),
       el('td', {}, [d.serial || '—']),
       el('td', { style: 'max-width:360px;white-space:normal' }, [d.descricao]),
-      el('td', {}, [el('span', { class: 'pill pill-' + d.status }, [STATUS_LABEL[d.status] || d.status])]),
+      el('td', {}, [
+        el('span', { class: 'pill pill-' + d.status }, [STATUS_LABEL[d.status] || d.status]),
+        // Mostra COMO fechou só quando regularizado — distingue "sumiu do
+        // arquivo" (cruzamento automático) de "tratado na tela" (manual).
+        // Volumetria conta os dois igual; isso é só rastro de origem.
+        d.status === 'regularizado' && d.regularizado_via
+          ? el('span', { class: 'hint', style: 'display:block;margin-top:2px' },
+              [d.regularizado_via === 'arquivo' ? 'via arquivo' : 'via tela'])
+          : null,
+      ]),
       el('td', {}, [el('button', { class: 'btn btn-sm', onclick: () => openEdit(d) }, ['Tratar'])]),
     ]));
   });
@@ -165,6 +174,11 @@ function openEdit(d) {
       aprovado_chubb: fAprovado.value === '' ? null : fAprovado.value === 'true',
       data_avaliacao_chubb: fAprovado.value !== '' ? new Date().toISOString().slice(0, 10) : d.data_avaliacao_chubb,
       data_regularizacao: fDataReg.value || (fStatus.value === 'regularizado' ? new Date().toISOString().slice(0, 10) : null),
+      // Carimba 'manual' só quando fecha por aqui (tela de Desvios) — distingue
+      // de 'arquivo' (fechamento automático no cruzamento, ver crosscheck.js)
+      // pra rastrear como cada desvio foi tratado, sem mexer na volumetria
+      // (ambos contam como regularizado igual).
+      regularizado_via: fStatus.value === 'regularizado' ? 'manual' : null,
       updated_at: new Date().toISOString(),
     };
     const { error } = await supa.from('desvios').update(patch).eq('id', d.id);
