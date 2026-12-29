@@ -135,6 +135,7 @@ export async function parseBaseFile(file, tipo) {
   const wb = XLSX.read(buf, { type: 'array', cellDates: true });
 
   let best = null; // { sheetName, score, aoa }
+  const candidatos = []; // todas as abas que bateram score>=2, pra avisar se houver ambiguidade
   for (const sheetName of wb.SheetNames) {
     const ws = wb.Sheets[sheetName];
     const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
@@ -144,8 +145,11 @@ export async function parseBaseFile(file, tipo) {
       if (!row || row.every(c => c === null || c === '')) continue;
       const normalized = row.map(normalizeHeader);
       const score = scoreSheetForSchema(normalized, schema);
-      if (score >= 2 && (!best || score > best.score)) {
-        best = { sheetName, score, headerRowIdx: i, aoa, normalized };
+      if (score >= 2) {
+        candidatos.push({ sheetName, score });
+        if (!best || score > best.score) {
+          best = { sheetName, score, headerRowIdx: i, aoa, normalized };
+        }
       }
       break; // só testa a 1ª linha não-vazia de cada aba como candidata a cabeçalho
     }
@@ -172,5 +176,12 @@ export async function parseBaseFile(file, tipo) {
     rows.push(mapped);
   }
 
-  return { rows, sheetName: best.sheetName, totalSheets: wb.SheetNames.length };
+  // Se mais de uma aba parecia compatível, avisa — pode ter escolhido a
+  // errada quando o arquivo ainda tem abas antigas/calculadas junto da base crua.
+  const outrasCandidatas = candidatos.filter(c => c.sheetName !== best.sheetName);
+  const ambiguidade = outrasCandidatas.length
+    ? `Também encontrei dados parecidos na(s) aba(s) ${outrasCandidatas.map(c => `"${c.sheetName}" (score ${c.score})`).join(', ')}, mas usei "${best.sheetName}" (score ${best.score}, a que bateu mais colunas). Confira se é a aba certa — se tiver mais de uma aba com a mesma base, o ideal é mandar só a aba definitiva.`
+    : null;
+
+  return { rows, sheetName: best.sheetName, totalSheets: wb.SheetNames.length, ambiguidade };
 }

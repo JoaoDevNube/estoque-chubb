@@ -69,7 +69,7 @@ function buildDropzone(base) {
 async function handleFile(file, base, statusEl) {
   statusEl.innerHTML = '<span class="spinner"></span> Lendo arquivo…';
   try {
-    const { rows, sheetName } = await parseBaseFile(file, base.tipo);
+    const { rows, sheetName, ambiguidade } = await parseBaseFile(file, base.tipo);
     if (!rows.length) throw new Error('Nenhuma linha reconhecida nessa aba.');
 
     statusEl.innerHTML = `<span class="spinner"></span> Enviando ${rows.length} linha(s) (aba "${sheetName}")…`;
@@ -92,7 +92,15 @@ async function handleFile(file, base, statusEl) {
     statusEl.innerHTML = '<span class="spinner"></span> Rodando cruzamento de desvios…';
     const result = await runCrossCheck();
 
-    statusEl.textContent = `✓ ${rows.length} linha(s) importadas (aba "${sheetName}").`;
+    statusEl.innerHTML = '';
+    statusEl.appendChild(document.createTextNode(`✓ ${rows.length} linha(s) importadas (aba "${sheetName}").`));
+    if (ambiguidade) {
+      const aviso = document.createElement('div');
+      aviso.className = 'kpi-note';
+      aviso.style.color = '#B8860B';
+      aviso.textContent = '⚠ ' + ambiguidade;
+      statusEl.appendChild(aviso);
+    }
     if (result.ok) {
       toast(`Importado! ${result.novos} desvio(s) novo(s) identificado(s)${result.reincidentes ? ` (${result.reincidentes} reincidente(s))` : ''}.`, 'ok');
     } else {
