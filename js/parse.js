@@ -64,6 +64,7 @@ const SCHEMAS = {
       data_ultima_mov: { aliases: ['dataultimamov'], date: true },
       observacoes: ['observacoes', 'obs'],
       data_compra: { aliases: ['datacompra'], date: true },
+      alerta_auditoria: ['alertaauditoria'],
     },
     required: ['serial'],
   },

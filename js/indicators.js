@@ -171,6 +171,43 @@ function buildInventarioBlock(invItens, desvios) {
   // --- Perfil do parque: tipo, marca, filial — com cross-filter (clicar
   // numa fatia/barra filtra os outros 2 gráficos) ---
   wrap.appendChild(buildPerfilDoParque(invItens));
+
+  // --- Alertas de auditoria (coluna Alerta_Auditoria do Inventário) ---
+  wrap.appendChild(buildAlertasAuditoriaBlock(invItens, total));
+  return wrap;
+}
+
+// Agrupa pela coluna Alerta_Auditoria do Inventário — linha em branco vira
+// "Sem alerta" (bucket cinza/neutro, fora da paleta categórica — é um
+// status, não uma identidade, então não disputa cor com os outros alertas).
+function buildAlertasAuditoriaBlock(invItens, total) {
+  const porAlerta = {};
+  invItens.forEach(i => {
+    const v = (i.alerta_auditoria || '').toString().trim() || 'Sem alerta';
+    porAlerta[v] = (porAlerta[v] || 0) + 1;
+  });
+  const comAlerta = total - (porAlerta['Sem alerta'] || 0);
+  const alertaPct = total ? (comAlerta / total) * 100 : null;
+
+  const chaves = chavesPorValorDesc(porAlerta);
+  const coresReais = coresParaChavesAbertas(chaves.filter(c => c !== 'Sem alerta'));
+  const corSemAlerta = cssVar('--chart-axis');
+  const cores = chaves.map(c => c === 'Sem alerta' ? corSemAlerta : coresReais.get(c));
+
+  const wrap = el('div', {});
+  wrap.appendChild(el('div', { class: 'section-title' }, [
+    el('h3', {}, ['Alertas de auditoria']),
+    el('span', { class: 'hint' }, ['Coluna Alerta_Auditoria do Inventário']),
+  ]));
+  const grid = el('div', { class: 'grid grid-2' });
+  grid.appendChild(kpiCard('Itens com alerta de auditoria',
+    total ? fmtPct(alertaPct) : '—', comAlerta > 0 ? 'warn' : 'ok',
+    total ? `${comAlerta} de ${total}` : '', '',
+    'Base: Inventário (aba Consolidado_Estoque_Real), campo Alerta_Auditoria.\nConta como "com alerta" qualquer linha em que esse campo veio preenchido na planilha — vazio conta como "Sem alerta".\nPercentual = itens com alerta dividido pelo total do inventário.'));
+  grid.appendChild(donutCard('chart-alerta-auditoria', chaves, chaves.map(c => porAlerta[c]), cores,
+    { unidade: 'item(ns)', total, centro: 'Itens',
+      tooltip: 'Base: Inventário (aba Consolidado_Estoque_Real), campo Alerta_Auditoria.\nAgrupa pelo texto exato desse campo, como veio na planilha; linha vazia vira "Sem alerta".' }));
+  wrap.appendChild(grid);
   return wrap;
 }
 

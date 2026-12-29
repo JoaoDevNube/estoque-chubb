@@ -5,7 +5,7 @@ import { el, toast, fmtDateTime } from './ui.js';
 
 const BASES = [
   { tipo: 'inventario', titulo: 'Controle de Inventário', tabela: 'inventario_itens',
-    dica: 'Serial, patrimônio, status, responsável, filial… (lê também as abas Garantia/Furto/Cabos do mesmo arquivo, se existirem)', cruzamento: true },
+    dica: 'Serial, patrimônio, status, responsável, filial, alerta de auditoria… (lê também as abas Garantia/Furto/Cabos do mesmo arquivo, se existirem)', cruzamento: true },
   { tipo: 'novos_usuarios', titulo: 'Novos Usuários', tabela: 'novos_usuarios_itens',
     dica: 'Colaborador, LAN ID, serial entregue, termo…', cruzamento: true },
   { tipo: 'desligamento', titulo: 'Desligamento', tabela: 'desligamento_itens',
