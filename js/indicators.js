@@ -109,12 +109,24 @@ function buildInventarioBlock(invItens, desvios) {
   const rastreaveis = invItens.filter(i => i.patrimonio && i.filial && (i.responsavel_nome || i.responsavel_lan_id)).length;
   const rastreabilidade = total ? (rastreaveis / total) * 100 : null;
 
+  // 3 baldes mutuamente exclusivos por responsavel_nome (testados nessa
+  // ordem — "estoque" e "assistência" são checados antes de cair no
+  // "com colaborador", senão "ASSISTÊNCIA TÉCNICA" contaria como colaborador).
   const emEstoqueLivre = invItens.filter(i => ESTOQUE_LIVRE_RE.test(i.responsavel_nome || '')).length;
+  const emAssistencia = invItens.filter(i =>
+    !ESTOQUE_LIVRE_RE.test(i.responsavel_nome || '') && ASSISTENCIA_RE.test(i.responsavel_nome || '')).length;
+  const comColaborador = invItens.filter(i => {
+    const r = (i.responsavel_nome || '').trim();
+    return r && !ESTOQUE_LIVRE_RE.test(r) && !ASSISTENCIA_RE.test(r);
+  }).length;
+  const semResponsavel = total - emEstoqueLivre - emAssistencia - comColaborador;
   const estoqueLivrePct = total ? (emEstoqueLivre / total) * 100 : null;
+  const assistenciaPct = total ? (emAssistencia / total) * 100 : null;
+  const colaboradorPct = total ? (comColaborador / total) * 100 : null;
 
   const wrap = el('div', {});
   wrap.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['1. Controle do inventário'])]));
-  const grid = el('div', { class: 'grid grid-4' });
+  const grid = el('div', { class: 'grid grid-3' });
   grid.appendChild(kpiCard('Acuracidade do estoque',
     total ? fmtPct(acuracidade) : '—', tier(acuracidade ?? 0, 95, 90),
     total ? `${total - divergentes} sem divergência de ${total}` : 'sem lote de inventário',
@@ -124,9 +136,20 @@ function buildInventarioBlock(invItens, desvios) {
     total ? `${rastreaveis} com patrimônio+local+responsável de ${total}` : '',
     'Meta ≥95% · alerta <90%'));
   grid.appendChild(kpiCard('Ativos cadastrados', total ? String(total) : '—', 'neutro', '', ''));
-  grid.appendChild(kpiCard('Em estoque livre', total ? fmtPct(estoqueLivrePct) : '—', 'neutro',
-    total ? `${emEstoqueLivre} de ${total} sem colaborador vinculado` : '', ''));
   wrap.appendChild(grid);
+
+  wrap.appendChild(el('div', { class: 'section-title' }, [
+    el('h2', {}, ['Situação da posse']),
+    el('span', { class: 'hint' }, ['Baseado no responsável atual do ativo']),
+  ]));
+  const gridPosse = el('div', { class: 'grid grid-3' });
+  gridPosse.appendChild(kpiCard('Em estoque livre', total ? fmtPct(estoqueLivrePct) : '—', 'ok',
+    total ? `${emEstoqueLivre} de ${total}` : '', 'Responsável contém "estoque"'));
+  gridPosse.appendChild(kpiCard('Em assistência técnica', total ? fmtPct(assistenciaPct) : '—', 'warn',
+    total ? `${emAssistencia} de ${total}` : '', 'Responsável contém "assistência"'));
+  gridPosse.appendChild(kpiCard('Com colaborador vinculado', total ? fmtPct(colaboradorPct) : '—', 'neutro',
+    total ? `${comColaborador} de ${total}${semResponsavel ? ` · ${semResponsavel} sem responsável informado` : ''}` : '', ''));
+  wrap.appendChild(gridPosse);
 
   // --- Perfil do parque: tipo, marca, filial — dados já coletados no
   // upload do Inventário, só não tinham visual ainda ---
