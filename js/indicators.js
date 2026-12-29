@@ -86,7 +86,14 @@ async function render() {
     ]);
 
     root.innerHTML = '';
-    root.appendChild(buildInventarioBlock(invItens, desvios));
+
+    const invBlockContainer = el('div');
+    root.appendChild(buildFiltrosInventario(invItens, (itensFiltrados) => {
+      invBlockContainer.innerHTML = '';
+      invBlockContainer.appendChild(buildInventarioBlock(itensFiltrados, desvios));
+    }));
+    invBlockContainer.appendChild(buildInventarioBlock(invItens, desvios));
+    root.appendChild(invBlockContainer);
     root.appendChild(buildDesviosPorCategoriaBlock(desvios));
     // KPIs de "Desvios e regularização" (Regularização/Pendências
     // vencidas/Tempo médio/Reincidência), Movimentações/empréstimos/
@@ -107,6 +114,66 @@ async function render() {
 
 const ESTOQUE_LIVRE_RE = /ESTOQUE/i;
 const ASSISTENCIA_RE = /ASSIST/i;
+
+// Filtro global de "1. Controle do inventário" (Tipo/Marca/Modelo/Filial +
+// "Status", que na planilha é a coluna Observações — não a coluna Status
+// real do inventário, pedido assim mesmo). Não afeta Desvios por categoria
+// nem Garantia/Furto/Cabos (bases diferentes, sem join com inventário).
+const FILTRO_CAMPOS = [
+  { campo: 'tipo', label: 'Tipo' },
+  { campo: 'marca', label: 'Marca' },
+  { campo: 'modelo', label: 'Modelo' },
+  { campo: 'filial', label: 'Filial' },
+  { campo: 'observacoes', label: 'Status' },
+];
+
+function valorFiltroNormalizado(it, campo) {
+  const bruto = (it[campo] || '').toString().trim();
+  return bruto ? bruto.toUpperCase() : 'NÃO INFORMADO';
+}
+
+function buildFiltrosInventario(invItensCompleto, onChange) {
+  const filtro = {}; // campo -> valor normalizado selecionado (ausente = todos)
+
+  const wrap = el('div', { class: 'card', style: 'margin-bottom:16px' });
+  wrap.appendChild(el('div', { class: 'section-title', style: 'margin-top:0' }, [
+    el('h3', {}, ['Filtros']),
+    el('span', { class: 'hint' }, ['Filtra os indicadores de inventário abaixo — não afeta Desvios por categoria nem Garantia/Furto/Cabos']),
+  ]));
+  const linha = el('div', { class: 'grid-filtros' });
+
+  FILTRO_CAMPOS.forEach(({ campo, label }) => {
+    const valoresUnicos = [...new Set(invItensCompleto.map(it => valorFiltroNormalizado(it, campo)))]
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const select = el('select', {
+      onchange: (e) => { filtro[campo] = e.target.value || undefined; aplicar(); },
+    }, [
+      el('option', { value: '' }, [`${label} (todos)`]),
+      ...valoresUnicos.map(v => el('option', { value: v }, [v])),
+    ]);
+    linha.appendChild(el('label', { class: 'filtro-item' }, [label, select]));
+  });
+
+  linha.appendChild(el('button', {
+    class: 'btn btn-sm',
+    onclick: () => {
+      Object.keys(filtro).forEach(k => delete filtro[k]);
+      linha.querySelectorAll('select').forEach(s => { s.value = ''; });
+      aplicar();
+    },
+  }, ['Limpar filtros']));
+  wrap.appendChild(linha);
+
+  function aplicar() {
+    const ativos = Object.entries(filtro).filter(([, v]) => v);
+    const itensFiltrados = ativos.length
+      ? invItensCompleto.filter(it => ativos.every(([campo, valor]) => valorFiltroNormalizado(it, campo) === valor))
+      : invItensCompleto;
+    onChange(itensFiltrados);
+  }
+
+  return wrap;
+}
 
 function buildInventarioBlock(invItens, desvios) {
   const total = invItens.length;
