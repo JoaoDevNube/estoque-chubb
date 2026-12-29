@@ -1,25 +1,21 @@
 import { supa } from './supa.js';
-import { parseBaseFile } from './parse.js';
+import { parseBaseFile, parseAbasComplementares } from './parse.js';
 import { runCrossCheck } from './crosscheck.js';
 import { el, toast, fmtDateTime } from './ui.js';
 
 const BASES = [
   { tipo: 'inventario', titulo: 'Controle de Inventário', tabela: 'inventario_itens',
-    dica: 'Serial, patrimônio, status, responsável, filial…', cruzamento: true },
+    dica: 'Serial, patrimônio, status, responsável, filial… (lê também as abas Garantia/Furto/Cabos do mesmo arquivo, se existirem)', cruzamento: true },
   { tipo: 'novos_usuarios', titulo: 'Novos Usuários', tabela: 'novos_usuarios_itens',
     dica: 'Colaborador, LAN ID, serial entregue, termo…', cruzamento: true },
   { tipo: 'desligamento', titulo: 'Desligamento', tabela: 'desligamento_itens',
     dica: 'Colaborador, LAN ID, status de recolhimento, serial…', cruzamento: true },
 ];
 
-const BASES_COMPLEMENTARES = [
-  { tipo: 'garantia', titulo: 'Garantia', tabela: 'garantia_itens',
-    dica: 'Serial, motivo, cobertura de garantia, custo…' },
-  { tipo: 'furto', titulo: 'Furto', tabela: 'furto_itens',
-    dica: 'Patrimônio, status, evitável?, motivo, baixa realizada…' },
-  { tipo: 'cabos', titulo: 'Cabos', tabela: 'cabos_itens',
-    dica: 'Modelo, setor, mesa, andar, data da troca…' },
-];
+// Garantia/Furto/Cabos não têm dropzone própria — vêm de abas dentro do
+// próprio arquivo de Controle de Inventário (ver parseAbasComplementares).
+const TABELA_POR_TIPO_EXTRA = { garantia: 'garantia_itens', furto: 'furto_itens', cabos: 'cabos_itens' };
+const TITULO_POR_TIPO_EXTRA = { garantia: 'Garantia', furto: 'Furto', cabos: 'Cabos' };
 
 let userId = null;
 
@@ -37,14 +33,6 @@ export function initUpload(session) {
   const grid = el('div', { class: 'grid grid-3' });
   BASES.forEach(b => grid.appendChild(buildDropzone(b)));
   root.appendChild(grid);
-
-  root.appendChild(el('div', { class: 'section-title' }, [
-    el('h2', {}, ['Bases complementares']),
-    el('span', { class: 'hint' }, ['Alimentam os visuais de Garantia/Furto/Cabos no Indicadores']),
-  ]));
-  const grid2 = el('div', { class: 'grid grid-3' });
-  BASES_COMPLEMENTARES.forEach(b => grid2.appendChild(buildDropzone(b)));
-  root.appendChild(grid2);
 
   root.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['Histórico de envios'])]));
   root.appendChild(el('div', { class: 'card', id: 'upload-history' }, [spinnerRow()]));
@@ -83,6 +71,34 @@ function buildDropzone(base) {
   return dz;
 }
 
+async function importarAbasComplementares(file) {
+  const achados = await parseAbasComplementares(file);
+  const tipos = Object.keys(achados);
+  if (!tipos.length) return '';
+
+  const partes = [];
+  for (const tipo of tipos) {
+    const { rows, sheetName } = achados[tipo];
+    try {
+      const { data: upload, error: errUp } = await supa.from('uploads').insert({
+        tipo, nome_arquivo: `${file.name} (aba "${sheetName}")`, uploaded_by: userId,
+      }).select().single();
+      if (errUp) throw errUp;
+
+      const payload = rows.map(r => ({ ...r, upload_id: upload.id }));
+      for (let i = 0; i < payload.length; i += 500) {
+        const { error } = await supa.from(TABELA_POR_TIPO_EXTRA[tipo]).insert(payload.slice(i, i + 500));
+        if (error) throw error;
+      }
+      partes.push(`${TITULO_POR_TIPO_EXTRA[tipo]}: ${rows.length} linha(s)`);
+    } catch (e) {
+      console.error(e);
+      partes.push(`${TITULO_POR_TIPO_EXTRA[tipo]}: erro ao importar (${e.message})`);
+    }
+  }
+  return 'Abas complementares — ' + partes.join(' · ');
+}
+
 async function handleFile(file, base, statusEl) {
   statusEl.innerHTML = '<span class="spinner"></span> Lendo arquivo…';
   try {
@@ -112,8 +128,21 @@ async function handleFile(file, base, statusEl) {
       result = await runCrossCheck();
     }
 
+    // Controle de Inventário pode trazer, no mesmo arquivo, abas de
+    // Garantia/Furto/Cabos — lê e importa direto, sem dropzone própria.
+    let resumoExtra = '';
+    if (base.tipo === 'inventario') {
+      resumoExtra = await importarAbasComplementares(file);
+    }
+
     statusEl.innerHTML = '';
     statusEl.appendChild(document.createTextNode(`✓ ${rows.length} linha(s) importadas (aba "${sheetName}").`));
+    if (resumoExtra) {
+      const extra = document.createElement('div');
+      extra.className = 'kpi-note';
+      extra.textContent = resumoExtra;
+      statusEl.appendChild(extra);
+    }
     if (ambiguidade) {
       const aviso = document.createElement('div');
       aviso.className = 'kpi-note';

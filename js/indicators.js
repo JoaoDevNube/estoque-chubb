@@ -156,7 +156,7 @@ function buildDesviosBlock(desvios) {
     el('span', { class: 'hint' }, [total ? `${total} identificados no total` : '']),
   ]));
   const cats = Object.keys(porCategoria);
-  wrap.appendChild(chartCard('chart-categorias', cats.map(c => CATEGORY_LABEL[c] || c), cats.map(c => porCategoria[c]), cats.map(corDaCategoria), { unidade: 'desvio(s)', total }));
+  wrap.appendChild(donutCard('chart-categorias', cats.map(c => CATEGORY_LABEL[c] || c), cats.map(c => porCategoria[c]), cats.map(corDaCategoria), { unidade: 'desvio(s)', total, centro: 'Total' }));
   return wrap;
 }
 
@@ -182,12 +182,23 @@ const valueLabelPlugin = {
 };
 
 // Card com um gráfico de barras (categoria = identidade, cor fixa por item)
-// + legenda própria abaixo. Reaproveitado por desvios, garantia, furto, cabos.
+// + legenda própria abaixo. Reaproveitado por garantia, furto, cabos.
 function chartCard(canvasId, labels, values, colors, { unidade = '', total = null } = {}) {
   const chartWrap = el('div', { class: 'chart-wrap' }, [el('canvas', { id: canvasId })]);
   const legend = el('div', { class: 'chart-legend', id: canvasId + '-legend' });
   const card = el('div', { class: 'card chart-card' }, [chartWrap, legend]);
   queueMicrotask(() => desenharGraficoBarras(canvasId, labels, values, colors, { unidade, total }));
+  return card;
+}
+
+// Card com gráfico de rosca (poucas categorias, valores bem distintos entre
+// si — barra fica esparsa demais; rosca mostra a proporção do total de uma
+// vez, com o total no centro). Mesma regra de cor fixa por categoria.
+function donutCard(canvasId, labels, values, colors, { unidade = '', total = null, centro = '' } = {}) {
+  const chartWrap = el('div', { class: 'chart-wrap chart-wrap-donut' }, [el('canvas', { id: canvasId })]);
+  const legend = el('div', { class: 'chart-legend', id: canvasId + '-legend' });
+  const card = el('div', { class: 'card chart-card' }, [chartWrap, legend]);
+  queueMicrotask(() => desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total, centro }));
   return card;
 }
 
@@ -230,6 +241,69 @@ function desenharGraficoBarras(canvasId, labels, values, colors, { unidade, tota
     legendEl.appendChild(el('span', { class: 'chart-legend-item' }, [
       el('span', { class: 'chart-legend-swatch', style: `background:${colors[i]}` }),
       `${label} (${values[i]})`,
+    ]));
+  });
+}
+
+// Plugin que escreve total + rótulo no centro da rosca (o buraco nunca fica
+// vazio — é onde o olho bate primeiro).
+function centerTextPlugin(total, centro) {
+  return {
+    id: 'centerText',
+    afterDraw(chart) {
+      const { ctx, chartArea } = chart;
+      const cx = (chartArea.left + chartArea.right) / 2;
+      const cy = (chartArea.top + chartArea.bottom) / 2;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = cssVar('--text');
+      ctx.font = '700 28px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(String(total ?? 0), cx, cy + 4);
+      if (centro) {
+        ctx.fillStyle = cssVar('--chart-ink-2');
+        ctx.font = '600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+        ctx.textBaseline = 'top';
+        ctx.fillText(centro, cx, cy + 6);
+      }
+      ctx.restore();
+    },
+  };
+}
+
+function desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total, centro }) {
+  const ctx = document.getElementById(canvasId);
+  const legendEl = document.getElementById(canvasId + '-legend');
+  if (!ctx) return;
+  if (chartRefs.has(canvasId)) chartRefs.get(canvasId).destroy();
+
+  if (!labels.length) {
+    ctx.replaceWith(el('div', { class: 'empty-state', id: canvasId }, ['Sem dados ainda.']));
+    legendEl.innerHTML = '';
+    return;
+  }
+
+  const surface = cssVar('--white') || '#ffffff';
+
+  const chart = new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data: values, backgroundColor: colors, borderColor: surface, borderWidth: 2, hoverOffset: 6 }] },
+    plugins: [centerTextPlugin(total, centro)],
+    options: {
+      cutout: '68%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (c) => `${c.label}: ${c.raw} ${unidade}${total ? ` (${((c.raw / total) * 100).toFixed(0)}%)` : ''}` } },
+      },
+    },
+  });
+  chartRefs.set(canvasId, chart);
+
+  legendEl.innerHTML = '';
+  labels.forEach((label, i) => {
+    legendEl.appendChild(el('span', { class: 'chart-legend-item' }, [
+      el('span', { class: 'chart-legend-swatch', style: `background:${colors[i]}` }),
+      `${label} (${values[i]}${total ? ` · ${((values[i] / total) * 100).toFixed(0)}%` : ''})`,
     ]));
   });
 }

@@ -239,3 +239,49 @@ export async function parseBaseFile(file, tipo) {
 
   return { rows, sheetName: best.sheetName, totalSheets: wb.SheetNames.length, ambiguidade };
 }
+
+// Garantia/Furto/Cabos vêm como abas dentro do MESMO arquivo de Controle de
+// Inventário — não é upload separado. Acha a aba pelo nome (normalizado),
+// não por score de colunas, já que aqui não tem ambiguidade: o nome da aba
+// já diz o tipo. Devolve só os tipos cuja aba existir no arquivo.
+const NOME_ABA_EXTRA = { garantia: 'garantia', furto: 'furto', cabos: 'cabos' };
+
+export async function parseAbasComplementares(file) {
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+  const resultado = {};
+
+  for (const [tipo, nomeAlvo] of Object.entries(NOME_ABA_EXTRA)) {
+    const sheetName = wb.SheetNames.find(n => normalizeHeader(n) === nomeAlvo);
+    if (!sheetName) continue;
+
+    const schema = SCHEMAS[tipo];
+    const ws = wb.Sheets[sheetName];
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+
+    let headerRowIdx = -1, normalized = null;
+    for (let i = 0; i < Math.min(aoa.length, 15); i++) {
+      const row = aoa[i];
+      if (!row || row.every(c => c === null || c === '')) continue;
+      normalized = row.map(normalizeHeader);
+      headerRowIdx = i;
+      break;
+    }
+    if (headerRowIdx === -1) continue;
+
+    const headerMap = {};
+    normalized.forEach((h, idx) => { if (h) headerMap[h] = idx; });
+
+    const rows = [];
+    for (let i = headerRowIdx + 1; i < aoa.length; i++) {
+      const row = aoa[i];
+      if (!row || row.every(c => c === null || c === '')) continue;
+      const mapped = mapRow(row, headerMap, schema);
+      const hasRequired = schema.required.some(f => mapped[f]);
+      if (!hasRequired) continue;
+      rows.push(mapped);
+    }
+    if (rows.length) resultado[tipo] = { rows, sheetName };
+  }
+  return resultado;
+}
