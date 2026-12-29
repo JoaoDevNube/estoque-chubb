@@ -91,6 +91,9 @@ async function render() {
   }
 }
 
+const ESTOQUE_LIVRE_RE = /ESTOQUE/i;
+const ASSISTENCIA_RE = /ASSIST/i;
+
 function buildInventarioBlock(invItens, desvios) {
   const total = invItens.length;
   const serialsComDesvioAberto = new Set(
@@ -103,6 +106,9 @@ function buildInventarioBlock(invItens, desvios) {
   const rastreaveis = invItens.filter(i => i.patrimonio && i.filial && (i.responsavel_nome || i.responsavel_lan_id)).length;
   const rastreabilidade = total ? (rastreaveis / total) * 100 : null;
 
+  const emEstoqueLivre = invItens.filter(i => ESTOQUE_LIVRE_RE.test(i.responsavel_nome || '')).length;
+  const estoqueLivrePct = total ? (emEstoqueLivre / total) * 100 : null;
+
   const wrap = el('div', {});
   wrap.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['1. Controle do inventário'])]));
   const grid = el('div', { class: 'grid grid-4' });
@@ -114,7 +120,48 @@ function buildInventarioBlock(invItens, desvios) {
     total ? fmtPct(rastreabilidade) : '—', tier(rastreabilidade ?? 0, 95, 90),
     total ? `${rastreaveis} com patrimônio+local+responsável de ${total}` : '',
     'Meta ≥95% · alerta <90%'));
+  grid.appendChild(kpiCard('Ativos cadastrados', total ? String(total) : '—', 'neutro', '', ''));
+  grid.appendChild(kpiCard('Em estoque livre', total ? fmtPct(estoqueLivrePct) : '—', 'neutro',
+    total ? `${emEstoqueLivre} de ${total} sem colaborador vinculado` : '', ''));
   wrap.appendChild(grid);
+
+  // --- Perfil do parque: tipo, marca, filial — dados já coletados no
+  // upload do Inventário, só não tinham visual ainda ---
+  const porTipo = contarPorChaveNormalizada(invItens, 'tipo');
+  const porMarca = contarPorChaveNormalizada(invItens, 'marca');
+  const porFilial = contarPorChaveNormalizada(invItens, 'filial');
+
+  wrap.appendChild(el('div', { class: 'section-title' }, [
+    el('h2', {}, ['Perfil do parque']),
+    el('span', { class: 'hint' }, ['Por tipo, marca e filial']),
+  ]));
+  const gridPerfil = el('div', { class: 'grid grid-3' });
+
+  const coresTipo = coresParaChavesAbertas(Object.keys(porTipo));
+  const chavesTipo = chavesPorValorDesc(porTipo);
+  const colTipo = el('div', {}, [
+    el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por tipo']),
+    donutCard('chart-perfil-tipo', chavesTipo, chavesTipo.map(c => porTipo[c]), chavesTipo.map(c => coresTipo.get(c)), { unidade: 'ativo(s)', total, centro: 'Ativos' }),
+  ]);
+  gridPerfil.appendChild(colTipo);
+
+  const coresMarca = coresParaChavesAbertas(Object.keys(porMarca));
+  const chavesMarca = chavesPorValorDesc(porMarca);
+  const colMarca = el('div', {}, [
+    el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por marca']),
+    chartCard('chart-perfil-marca', chavesMarca, chavesMarca.map(c => porMarca[c]), chavesMarca.map(c => coresMarca.get(c)), { unidade: 'ativo(s)', total }),
+  ]);
+  gridPerfil.appendChild(colMarca);
+
+  const coresFilial = coresParaChavesAbertas(Object.keys(porFilial));
+  const chavesFilial = chavesPorValorDesc(porFilial);
+  const colFilial = el('div', {}, [
+    el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por filial']),
+    chartCard('chart-perfil-filial', chavesFilial, chavesFilial.map(c => porFilial[c]), chavesFilial.map(c => coresFilial.get(c)), { unidade: 'ativo(s)', total }),
+  ]);
+  gridPerfil.appendChild(colFilial);
+
+  wrap.appendChild(gridPerfil);
   return wrap;
 }
 
@@ -389,6 +436,27 @@ function contarPorChave(itens, campo) {
     mapa[chave] = (mapa[chave] || 0) + 1;
   });
   return mapa;
+}
+
+// Igual contarPorChave, mas normaliza maiúsculas/minúsculas antes de agrupar
+// — campos tipo Tipo/Marca/Filial vêm de preenchimento manual e têm a mesma
+// categoria escrita de formas diferentes ("Rio de Janeiro" x "RIO DE
+// JANEIRO"); sem isso o gráfico esfacela a mesma categoria em duas barras.
+function contarPorChaveNormalizada(itens, campo) {
+  const mapa = {};
+  itens.forEach(i => {
+    const bruto = (i[campo] || '').toString().trim();
+    const chave = bruto ? bruto.toUpperCase() : 'NÃO INFORMADO';
+    mapa[chave] = (mapa[chave] || 0) + 1;
+  });
+  return mapa;
+}
+
+// Devolve as chaves de um mapa contagem ordenadas por valor desc — só pra
+// ordem de EXIBIÇÃO das barras/fatias; a cor de cada chave continua vindo
+// do mapa de cores (esse sim fixo por ordem alfabética), nunca muda com rank.
+function chavesPorValorDesc(mapaContagem) {
+  return Object.keys(mapaContagem).sort((a, b) => mapaContagem[b] - mapaContagem[a]);
 }
 
 function buildComplementaresBlock(garantiaItens, furtoItens, cabosItens) {
