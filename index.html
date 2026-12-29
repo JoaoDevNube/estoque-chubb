@@ -8,6 +8,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<!-- Geração de PPT (aba Comitê) — bundle traz JSZip embutido, expõe window.PptxGenJS -->
+<script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
 </head>
 <body>
 
@@ -152,6 +154,12 @@
           </svg>
           <span>Consulta de Ativo</span>
         </button>
+        <button data-tab="comite" data-title="Comitê" class="tab-btn">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>
+          </svg>
+          <span>Comitê</span>
+        </button>
         <button data-tab="sugestoes" data-title="Melhorias e sugestões" class="tab-btn">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.4 1 1.2 1 2.3v.5h6v-.5c0-1.1.4-1.9 1-2.3A7 7 0 0 0 12 2z"/>
@@ -209,6 +217,11 @@
         <!-- ---------- CONSULTA DE ATIVO ---------- -->
         <section id="tab-consulta" class="tab-panel">
           <div id="consulta-root"></div>
+        </section>
+
+        <!-- ---------- COMITÊ ---------- -->
+        <section id="tab-comite" class="tab-panel">
+          <div id="comite-root"></div>
         </section>
 
         <!-- ---------- SUGESTÕES ---------- -->

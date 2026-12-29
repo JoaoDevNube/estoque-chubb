@@ -13,13 +13,13 @@ const CATEGORY_SLOTS = {
   localizacao: '--cat-4', movimentacao: '--cat-5',
   emprestimo_devolucao: '--cat-6', regularizacao: '--cat-7',
 };
-const CATEGORY_LABEL = {
+export const CATEGORY_LABEL = {
   usuario: 'Usuário', status: 'Status', patrimonio: 'Patrimônio',
   localizacao: 'Localização', movimentacao: 'Movimentação',
   emprestimo_devolucao: 'Empréstimo/devolução', regularizacao: 'Regularização',
 };
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-function corDaCategoria(cat) {
+export function corDaCategoria(cat) {
   return cssVar(CATEGORY_SLOTS[cat] || '--chart-axis');
 }
 
@@ -593,7 +593,7 @@ const valueLabelPlugin = {
 // onClick(index) opcional: card vira clicável (cursor de mão + destaque no
 // hover) e cada fatia/barra avisa seu índice quando clicada — usado pro
 // cross-filter do "Perfil do parque".
-function chartCard(canvasId, labels, values, colors, { unidade = '', total = null, tooltip = '', onClick = null } = {}) {
+export function chartCard(canvasId, labels, values, colors, { unidade = '', total = null, tooltip = '', onClick = null } = {}) {
   const chartWrap = el('div', { class: 'chart-wrap' }, [el('canvas', { id: canvasId })]);
   const legend = el('div', { class: 'chart-legend', id: canvasId + '-legend' });
   const attrs = { class: 'card chart-card' + (tooltip ? ' has-tip' : '') };
@@ -606,7 +606,7 @@ function chartCard(canvasId, labels, values, colors, { unidade = '', total = nul
 // Card com gráfico de rosca (poucas categorias, valores bem distintos entre
 // si — barra fica esparsa demais; rosca mostra a proporção do total de uma
 // vez, com o total no centro). Mesma regra de cor fixa por categoria.
-function donutCard(canvasId, labels, values, colors, { unidade = '', total = null, centro = '', tooltip = '', onClick = null } = {}) {
+export function donutCard(canvasId, labels, values, colors, { unidade = '', total = null, centro = '', tooltip = '', onClick = null } = {}) {
   const chartWrap = el('div', { class: 'chart-wrap chart-wrap-donut' }, [el('canvas', { id: canvasId })]);
   const legend = el('div', { class: 'chart-legend', id: canvasId + '-legend' });
   const attrs = { class: 'card chart-card' + (tooltip ? ' has-tip' : '') };
@@ -749,7 +749,7 @@ function desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total
 // Cor estável pra categorias "abertas" (texto livre, tipo "motivo"): ordena
 // alfabético pra ordem não pular a cada render, usa os mesmos 8 slots fixos
 // e dobra o resto em "Outros" (cinza) em vez de gerar uma 9ª cor.
-function coresParaChavesAbertas(chaves) {
+export function coresParaChavesAbertas(chaves) {
   const slots = ['--cat-1', '--cat-2', '--cat-3', '--cat-4', '--cat-5', '--cat-6', '--cat-7', '--cat-8'];
   const ordenadas = [...chaves].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const mapa = new Map();
@@ -858,7 +858,7 @@ function contarPorChave(itens, campo) {
 // — campos tipo Tipo/Marca/Filial vêm de preenchimento manual e têm a mesma
 // categoria escrita de formas diferentes ("Rio de Janeiro" x "RIO DE
 // JANEIRO"); sem isso o gráfico esfacela a mesma categoria em duas barras.
-function contarPorChaveNormalizada(itens, campo) {
+export function contarPorChaveNormalizada(itens, campo) {
   const mapa = {};
   itens.forEach(i => {
     const bruto = (i[campo] || '').toString().trim();
@@ -871,7 +871,7 @@ function contarPorChaveNormalizada(itens, campo) {
 // Devolve as chaves de um mapa contagem ordenadas por valor desc — só pra
 // ordem de EXIBIÇÃO das barras/fatias; a cor de cada chave continua vindo
 // do mapa de cores (esse sim fixo por ordem alfabética), nunca muda com rank.
-function chavesPorValorDesc(mapaContagem) {
+export function chavesPorValorDesc(mapaContagem) {
   return Object.keys(mapaContagem).sort((a, b) => mapaContagem[b] - mapaContagem[a]);
 }
 

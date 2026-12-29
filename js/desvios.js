@@ -2,10 +2,10 @@ import { supa, selectAll } from './supa.js';
 import { runCrossCheck } from './crosscheck.js';
 import { el, toast, openModal, fmtDate, escapeHtml } from './ui.js';
 
-const STATUS_LABEL = {
+export const STATUS_LABEL = {
   aberto: 'Aberto', em_tratativa: 'Em tratativa', aguardando_chubb: 'Aguardando Chubb', regularizado: 'Regularizado',
 };
-const TIPO_LABEL = {
+export const TIPO_LABEL = {
   serial_duplicado: 'Serial duplicado', serial_orfao: 'Serial órfão',
   status_divergente: 'Status divergente', posse_de_desligado: 'Posse de desligado',
 };

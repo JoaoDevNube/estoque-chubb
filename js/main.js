@@ -7,6 +7,7 @@ import { initManual } from './manual.js';
 import { initSugestoes } from './sugestoes.js';
 import { initUsuarios } from './usuarios.js';
 import { initConsultaAtivo } from './consulta-ativo.js';
+import { initComite } from './comite.js';
 import { fmtDateTime } from './ui.js';
 
 // Modo dev: se js/dev-config.local.js existir (nunca commitado — está no
@@ -68,6 +69,7 @@ async function showApp(session) {
     // initManual(session);
     initSugestoes(session);
     initConsultaAtivo(session);
+    initComite(session);
     await aplicarPermissoes(session);
     atualizarUltimaAtualizacao();
     document.addEventListener('dados-atualizados', atualizarUltimaAtualizacao);
