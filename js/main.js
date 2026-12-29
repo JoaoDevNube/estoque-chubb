@@ -1,0 +1,103 @@
+import { supa } from './supa.js';
+import { getSession, wireLogin, wireLogout } from './auth.js';
+import { initUpload } from './upload.js';
+import { initDesvios } from './desvios.js';
+import { initDashboard } from './indicators.js';
+import { initManual } from './manual.js';
+
+// Modo dev: se js/dev-config.local.js existir (nunca commitado — está no
+// .gitignore), loga automaticamente com ele e pula a tela de login. Em
+// produção esse arquivo não existe, o import falha e o login normal aparece.
+async function tentarAutoLoginDev() {
+  let devConfig;
+  try { devConfig = (await import('./dev-config.local.js')).default; }
+  catch { return false; }
+  if (!devConfig?.email || !devConfig?.password) return false;
+
+  const banner = document.createElement('div');
+  banner.textContent = 'MODO DEV — tentando login automático…';
+  banner.id = 'dev-banner';
+  banner.style.cssText = 'background:#B8860B;color:#fff;font:600 12px sans-serif;text-align:center;padding:4px;position:sticky;top:0;z-index:999';
+  document.body.prepend(banner);
+
+  try {
+    const { data, error } = await supa.auth.signInWithPassword(devConfig);
+    if (error) {
+      banner.textContent = 'MODO DEV — login automático falhou: ' + error.message;
+      banner.style.background = '#C0392B';
+      console.error('Auto-login dev falhou:', error);
+      return false;
+    }
+    banner.textContent = 'MODO DEV — login automático (tela de autenticação ainda não finalizada)';
+    showApp(data.session);
+    return true;
+  } catch (e) {
+    banner.textContent = 'MODO DEV — erro de rede no login automático: ' + e.message;
+    banner.style.background = '#C0392B';
+    console.error('Auto-login dev — exceção:', e);
+    return false;
+  }
+}
+
+const viewLogin = document.getElementById('view-login');
+const viewApp = document.getElementById('view-app');
+const userEmailEl = document.getElementById('user-email');
+
+let modulesWired = false;
+
+function showApp(session) {
+  viewLogin.hidden = true;
+  viewApp.hidden = false;
+  userEmailEl.textContent = session.user.email;
+
+  if (!modulesWired) {
+    wireTabs();
+    wireLogout();
+    initDashboard(session);
+    initUpload(session);
+    initDesvios(session);
+    initManual(session);
+    modulesWired = true;
+  }
+}
+
+function showLogin() {
+  viewApp.hidden = true;
+  viewLogin.hidden = false;
+}
+
+function wireTabs() {
+  const tabs = document.getElementById('app-tabs');
+  tabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    const key = btn.dataset.tab;
+
+    tabs.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + key));
+  });
+}
+
+async function boot() {
+  const session = await getSession();
+  if (session) {
+    showApp(session);
+    return;
+  }
+  if (await tentarAutoLoginDev()) return;
+  showLogin();
+}
+
+wireLogin((session) => showApp(session));
+
+// reage a login/logout disparados fora do fluxo normal (ex.: token expirado)
+supa.auth.onAuthStateChange((event) => {
+  if (event === 'SIGNED_OUT') showLogin();
+});
+
+boot().catch(e => {
+  console.error('Erro ao iniciar o app:', e);
+  showLogin();
+  const errEl = document.getElementById('login-error');
+  if (errEl) { errEl.textContent = 'Erro ao iniciar: ' + e.message; errEl.hidden = false; }
+});

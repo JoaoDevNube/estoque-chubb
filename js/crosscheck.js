@@ -1,0 +1,157 @@
+import { supa } from './supa.js';
+
+const ESTOQUE_RE = /ESTOQUE|DESCARTE|DISPONIVEL/;
+const RECOLHIDO_RE = /RECOLHID|EFETIVAD|DEVOLV/;
+
+function norm(s) {
+  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+}
+
+export async function latestUpload(tipo) {
+  const { data, error } = await supa.from('uploads').select('id, created_at')
+    .eq('tipo', tipo).order('created_at', { ascending: false }).limit(1);
+  if (error) throw error;
+  return data && data[0] ? data[0] : null;
+}
+
+async function itensDoUpload(tabela, uploadId) {
+  if (!uploadId) return [];
+  const { data, error } = await supa.from(tabela).select('*').eq('upload_id', uploadId);
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Roda o cruzamento usando o lote mais recente de cada uma das 3 bases
+ * (não precisa que as 3 tenham sido enviadas na mesma sessão) e grava os
+ * desvios encontrados na tabela `desvios`, evitando duplicar um desvio já
+ * aberto para o mesmo serial + tipo. Se um desvio igual já tinha sido
+ * regularizado antes, a nova ocorrência é marcada como reincidente.
+ */
+export async function runCrossCheck() {
+  const [upInv, upNovos, upDesl] = await Promise.all([
+    latestUpload('inventario'), latestUpload('novos_usuarios'), latestUpload('desligamento'),
+  ]);
+
+  if (!upInv) {
+    return { ok: false, message: 'Envie ao menos a base de Inventário pra rodar o cruzamento.' };
+  }
+
+  const [invItens, novosItens, deslItens] = await Promise.all([
+    itensDoUpload('inventario_itens', upInv.id),
+    itensDoUpload('novos_usuarios_itens', upNovos?.id),
+    itensDoUpload('desligamento_itens', upDesl?.id),
+  ]);
+
+  const invBySerial = new Map();
+  invItens.forEach(it => {
+    if (!it.serial) return;
+    const key = it.serial.trim().toUpperCase();
+    if (!invBySerial.has(key)) invBySerial.set(key, []);
+    invBySerial.get(key).push(it);
+  });
+
+  const candidatos = [];
+
+  // --- serial duplicado no inventário ---
+  invBySerial.forEach((items, serial) => {
+    if (items.length > 1) {
+      candidatos.push({
+        categoria: 'patrimonio', tipo_desvio: 'serial_duplicado', serial,
+        patrimonio: items[0].patrimonio,
+        descricao: `Serial ${serial} aparece ${items.length}x no inventário (patrimônios: ${items.map(i => i.patrimonio || '—').join(', ')}).`,
+      });
+    }
+  });
+
+  // --- serial órfão (aparece em novos_usuarios/desligamento mas não no inventário) ---
+  const origemSerials = new Map(); // serial -> {origem, nome}
+  novosItens.forEach(it => { if (it.serial) origemSerials.set(it.serial.trim().toUpperCase(), { origem: 'Novos Usuários', nome: it.colaborador }); });
+  deslItens.forEach(it => { if (it.serial) origemSerials.set(it.serial.trim().toUpperCase(), { origem: 'Desligamento', nome: it.colaborador }); });
+  origemSerials.forEach((info, serial) => {
+    if (!invBySerial.has(serial)) {
+      candidatos.push({
+        categoria: 'patrimonio', tipo_desvio: 'serial_orfao', serial,
+        descricao: `Serial ${serial} aparece na base de ${info.origem} (${info.nome || 'sem nome'}) mas não existe no inventário consolidado.`,
+      });
+    }
+  });
+
+  // --- posse de desligado / status divergente ---
+  deslItens.forEach(d => {
+    const status = norm(d.status);
+    const recolhidoCampo = norm(d.recolhido);
+    const marcadoRecolhido = RECOLHIDO_RE.test(status) || RECOLHIDO_RE.test(recolhidoCampo);
+
+    let invItems = null;
+    if (d.serial) invItems = invBySerial.get(d.serial.trim().toUpperCase()) || null;
+    if (!invItems && d.lan_id) {
+      // procura por responsável (lan id) em todo o inventário, mesmo sem serial batendo
+      const found = [];
+      invBySerial.forEach(items => items.forEach(it => {
+        if (it.responsavel_lan_id && it.responsavel_lan_id.trim().toUpperCase() === d.lan_id.trim().toUpperCase()) found.push(it);
+      }));
+      if (found.length) invItems = found;
+    }
+    if (!invItems || !invItems.length) return; // sem como cruzar (já coberto por "órfão" se tinha serial)
+
+    invItems.forEach(invItem => {
+      const invStatus = norm(invItem.status);
+      const isEstoqueLike = ESTOQUE_RE.test(invStatus);
+
+      if (marcadoRecolhido && !isEstoqueLike) {
+        candidatos.push({
+          categoria: 'status', tipo_desvio: 'status_divergente', serial: invItem.serial, patrimonio: invItem.patrimonio,
+          descricao: `Desligamento (${d.colaborador || d.lan_id}) marca equipamento como recolhido/efetivado, mas inventário ainda mostra status "${invItem.status || '—'}" (não voltou ao estoque).`,
+        });
+      } else if (!marcadoRecolhido && !isEstoqueLike && invItem.responsavel_lan_id && d.lan_id &&
+                 invItem.responsavel_lan_id.trim().toUpperCase() === d.lan_id.trim().toUpperCase()) {
+        candidatos.push({
+          categoria: 'usuario', tipo_desvio: 'posse_de_desligado', serial: invItem.serial, patrimonio: invItem.patrimonio,
+          descricao: `Colaborador desligado ${d.colaborador || ''} (${d.lan_id}) ainda consta como responsável pelo ativo no inventário; status "${invItem.status || '—'}" indica que não foi recolhido.`,
+        });
+      }
+    });
+  });
+
+  // --- grava, evitando duplicar desvio já aberto; marca reincidência ---
+  const { data: existentes, error: errExist } = await supa
+    .from('desvios').select('id, serial, tipo_desvio, status').order('created_at', { ascending: false });
+  if (errExist) throw errExist;
+
+  const abertosKey = new Set();
+  const regularizadosPorChave = new Map();
+  (existentes || []).forEach(d => {
+    const key = (d.serial || '') + '::' + d.tipo_desvio;
+    if (d.status !== 'regularizado') abertosKey.add(key);
+    else if (!regularizadosPorChave.has(key)) regularizadosPorChave.set(key, d.id);
+  });
+
+  const paraInserir = [];
+  let ignorados = 0;
+  candidatos.forEach(c => {
+    const key = (c.serial || '') + '::' + c.tipo_desvio;
+    if (abertosKey.has(key)) { ignorados++; return; }
+    const origemId = regularizadosPorChave.get(key);
+    paraInserir.push({
+      ...c,
+      origem_upload_id: upInv.id,
+      reincidente: !!origemId,
+      desvio_origem_id: origemId || null,
+    });
+    abertosKey.add(key); // evita duplicar dentro do próprio lote de candidatos
+  });
+
+  if (paraInserir.length) {
+    const { error: errIns } = await supa.from('desvios').insert(paraInserir);
+    if (errIns) throw errIns;
+  }
+
+  return {
+    ok: true,
+    novos: paraInserir.length,
+    ignorados,
+    reincidentes: paraInserir.filter(d => d.reincidente).length,
+    totalCandidatos: candidatos.length,
+  };
+}

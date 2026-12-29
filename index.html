@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Estoque — Chubb</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ===================== TELA DE LOGIN ===================== -->
+<div id="view-login" class="login-wrap">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="login-brand-mark">CHUBB</div>
+      <div class="login-brand-sub">Controle de Estoque · Operação TIVIT</div>
+    </div>
+    <form id="form-login" autocomplete="on">
+      <label>E-mail
+        <input type="email" id="login-email" required autocomplete="username">
+      </label>
+      <label>Senha
+        <input type="password" id="login-password" required autocomplete="current-password">
+      </label>
+      <button type="submit" class="btn-primary" id="login-submit">Entrar</button>
+      <p class="login-error" id="login-error" hidden></p>
+      <p class="login-hint">Acesso por convite. Fale com o administrador caso não tenha uma conta.</p>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== APP (pós-login) ===================== -->
+<div id="view-app" hidden>
+  <header class="app-header">
+    <div class="app-header-brand">
+      <span class="brand-mark">CHUBB</span>
+      <span class="brand-sub">Controle de Estoque</span>
+    </div>
+    <nav class="app-tabs" id="app-tabs">
+      <button data-tab="dashboard" class="tab-btn active">Indicadores</button>
+      <button data-tab="upload" class="tab-btn">Bases</button>
+      <button data-tab="desvios" class="tab-btn">Desvios</button>
+      <button data-tab="manual" class="tab-btn">Módulos manuais</button>
+    </nav>
+    <div class="app-header-user">
+      <span id="user-email"></span>
+      <button id="btn-logout" class="btn-ghost">Sair</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+
+    <!-- ---------- DASHBOARD ---------- -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <div id="dash-root"></div>
+    </section>
+
+    <!-- ---------- UPLOAD ---------- -->
+    <section id="tab-upload" class="tab-panel">
+      <div id="upload-root"></div>
+    </section>
+
+    <!-- ---------- DESVIOS ---------- -->
+    <section id="tab-desvios" class="tab-panel">
+      <div id="desvios-root"></div>
+    </section>
+
+    <!-- ---------- MÓDULOS MANUAIS ---------- -->
+    <section id="tab-manual" class="tab-panel">
+      <div id="manual-root"></div>
+    </section>
+
+  </main>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

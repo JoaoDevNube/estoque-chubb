@@ -1,0 +1,150 @@
+import { supa } from './supa.js';
+import { el, toast, openModal, fmtDate, escapeHtml } from './ui.js';
+
+const STATUS_LABEL = {
+  aberto: 'Aberto', em_tratativa: 'Em tratativa', aguardando_chubb: 'Aguardando Chubb', regularizado: 'Regularizado',
+};
+const TIPO_LABEL = {
+  serial_duplicado: 'Serial duplicado', serial_orfao: 'Serial órfão',
+  status_divergente: 'Status divergente', posse_de_desligado: 'Posse de desligado',
+};
+
+let currentFilterStatus = '';
+let currentFilterCategoria = '';
+let userId = null;
+
+export function initDesvios(session) {
+  userId = session.user.id;
+  render();
+  document.addEventListener('dados-atualizados', render);
+}
+
+async function fetchDesvios() {
+  let q = supa.from('desvios').select('*').order('created_at', { ascending: false }).limit(500);
+  if (currentFilterStatus) q = q.eq('status', currentFilterStatus);
+  if (currentFilterCategoria) q = q.eq('categoria', currentFilterCategoria);
+  const { data, error } = await q;
+  if (error) throw error;
+  return data;
+}
+
+async function render() {
+  const root = document.getElementById('desvios-root');
+  root.innerHTML = '';
+  root.appendChild(el('div', { class: 'section-title' }, [
+    el('h2', {}, ['Matriz de desvios']),
+    el('span', { class: 'hint' }, ['Gerados pelo cruzamento automático + tratativa manual']),
+  ]));
+
+  const filterBar = el('div', { class: 'filter-bar' });
+  const selStatus = el('select', {
+    onchange: (e) => { currentFilterStatus = e.target.value; render(); },
+  }, [
+    el('option', { value: '' }, ['Todos os status']),
+    ...Object.entries(STATUS_LABEL).map(([v, l]) => el('option', { value: v, ...(v === currentFilterStatus ? { selected: 'selected' } : {}) }, [l])),
+  ]);
+  const selCategoria = el('select', {
+    onchange: (e) => { currentFilterCategoria = e.target.value; render(); },
+  }, [
+    el('option', { value: '' }, ['Todas as categorias']),
+    ...['usuario', 'localizacao', 'status', 'movimentacao', 'patrimonio', 'emprestimo_devolucao', 'regularizacao'].map(c =>
+      el('option', { value: c, ...(c === currentFilterCategoria ? { selected: 'selected' } : {}) }, [c])),
+  ]);
+  filterBar.appendChild(selStatus);
+  filterBar.appendChild(selCategoria);
+  root.appendChild(filterBar);
+
+  const tableWrap = el('div', { class: 'card' }, [el('div', { class: 'empty-state' }, ['Carregando…'])]);
+  root.appendChild(tableWrap);
+
+  let data;
+  try { data = await fetchDesvios(); }
+  catch (e) { tableWrap.innerHTML = ''; tableWrap.appendChild(el('p', {}, ['Erro: ' + e.message])); return; }
+
+  if (!data.length) {
+    tableWrap.innerHTML = '';
+    tableWrap.appendChild(el('div', { class: 'empty-state' }, ['Nenhum desvio encontrado para esse filtro.']));
+    return;
+  }
+
+  const table = el('table', {}, [
+    el('thead', {}, [el('tr', {}, [
+      ...['Identificado em', 'Categoria', 'Tipo', 'Serial', 'Descrição', 'Status', ''].map(h => el('th', {}, [h])),
+    ])]),
+  ]);
+  const tbody = el('tbody');
+  data.forEach(d => {
+    tbody.appendChild(el('tr', {}, [
+      el('td', {}, [fmtDate(d.data_identificacao)]),
+      el('td', {}, [d.categoria]),
+      el('td', {}, [TIPO_LABEL[d.tipo_desvio] || d.tipo_desvio, d.reincidente ? el('span', { class: 'pill pill-aberto', style: 'margin-left:6px' }, ['reincidente']) : null]),
+      el('td', {}, [d.serial || '—']),
+      el('td', { style: 'max-width:360px;white-space:normal' }, [d.descricao]),
+      el('td', {}, [el('span', { class: 'pill pill-' + d.status }, [STATUS_LABEL[d.status] || d.status])]),
+      el('td', {}, [el('button', { class: 'btn btn-sm', onclick: () => openEdit(d) }, ['Tratar'])]),
+    ]));
+  });
+  table.appendChild(tbody);
+  tableWrap.innerHTML = '';
+  tableWrap.appendChild(table);
+}
+
+function openEdit(d) {
+  const fStatus = el('select', {}, Object.entries(STATUS_LABEL).map(([v, l]) =>
+    el('option', { value: v, ...(v === d.status ? { selected: 'selected' } : {}) }, [l])));
+  const fResp = el('select', {}, [
+    el('option', { value: '' }, ['—']),
+    el('option', { value: 'tivit', ...(d.responsavel_tratativa === 'tivit' ? { selected: 'selected' } : {}) }, ['TIVIT']),
+    el('option', { value: 'chubb', ...(d.responsavel_tratativa === 'chubb' ? { selected: 'selected' } : {}) }, ['Chubb']),
+  ]);
+  const fPrazo = el('input', { type: 'date', value: d.prazo_acordado || '' });
+  const fJust = el('textarea', {}, [d.justificativa || '']);
+  const fEvid = el('input', { type: 'url', placeholder: 'https://…', value: d.evidencia_url || '' });
+  const fAprovado = el('select', {}, [
+    el('option', { value: '' }, ['Ainda não avaliado']),
+    el('option', { value: 'true', ...(d.aprovado_chubb === true ? { selected: 'selected' } : {}) }, ['Aprovado pela Chubb']),
+    el('option', { value: 'false', ...(d.aprovado_chubb === false ? { selected: 'selected' } : {}) }, ['Reprovado pela Chubb']),
+  ]);
+  const fDataReg = el('input', { type: 'date', value: d.data_regularizacao || '' });
+
+  const body = el('div', {}, [
+    el('h3', {}, ['Tratar desvio']),
+    el('p', { class: 'kpi-note', style: 'margin-bottom:14px' }, [escapeHtml(d.descricao)]),
+    row('Status', fStatus),
+    row('Responsável pela tratativa', fResp),
+    row('Prazo acordado', fPrazo),
+    row('Justificativa', fJust),
+    row('Evidência (link)', fEvid),
+    row('Avaliação da Chubb', fAprovado),
+    row('Data de regularização', fDataReg),
+    el('div', { class: 'form-actions' }, [
+      el('button', { class: 'btn', onclick: () => close() }, ['Cancelar']),
+      el('button', { class: 'btn btn-accent', onclick: salvar }, ['Salvar']),
+    ]),
+  ]);
+  const close = openModal(body);
+
+  async function salvar() {
+    const patch = {
+      status: fStatus.value,
+      responsavel_tratativa: fResp.value || null,
+      prazo_acordado: fPrazo.value || null,
+      justificativa: fJust.value.trim() || null,
+      evidencia_url: fEvid.value.trim() || null,
+      aprovado_chubb: fAprovado.value === '' ? null : fAprovado.value === 'true',
+      data_avaliacao_chubb: fAprovado.value !== '' ? new Date().toISOString().slice(0, 10) : d.data_avaliacao_chubb,
+      data_regularizacao: fDataReg.value || (fStatus.value === 'regularizado' ? new Date().toISOString().slice(0, 10) : null),
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = await supa.from('desvios').update(patch).eq('id', d.id);
+    if (error) { toast('Erro ao salvar: ' + error.message, 'err'); return; }
+    toast('Desvio atualizado.', 'ok');
+    close();
+    render();
+    document.dispatchEvent(new CustomEvent('dados-atualizados'));
+  }
+}
+
+function row(label, inputNode) {
+  return el('div', { class: 'form-row' }, [el('label', {}, [label]), inputNode]);
+}
