@@ -1,7 +1,7 @@
 // Aba "Sugestões": qualquer usuário pede uma visão/página nova ou reporta
 // problema; quem administra marca em andamento/resolvido/recusado e pode
 // deixar uma resposta — o solicitante acompanha o status aqui mesmo.
-import { supa } from './supa.js';
+import { supa, selectAll } from './supa.js';
 import { el, toast, openModal, fmtDateTime, escapeHtml } from './ui.js';
 
 const TIPO_LABEL = {
@@ -22,11 +22,14 @@ export function initSugestoes(session) {
 }
 
 async function fetchSugestoes() {
-  let q = supa.from('sugestoes').select('*').order('created_at', { ascending: false });
-  if (currentFilterStatus) q = q.eq('status', currentFilterStatus);
-  const { data, error } = await q;
-  if (error) throw error;
-  return data || [];
+  // select('*') puro no Supabase trunca em ~1000 linhas — sem risco hoje
+  // (poucas sugestões), mas usa selectAll pra não quebrar silenciosamente
+  // quando a lista crescer (mesmo bug já corrigido em indicators.js/render()).
+  return selectAll((from, to) => {
+    let q = supa.from('sugestoes').select('*').order('created_at', { ascending: false }).range(from, to);
+    if (currentFilterStatus) q = q.eq('status', currentFilterStatus);
+    return q;
+  });
 }
 
 async function render() {
