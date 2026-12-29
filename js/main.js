@@ -5,6 +5,8 @@ import { initDesvios } from './desvios.js';
 import { initDashboard } from './indicators.js';
 import { initManual } from './manual.js';
 import { initSugestoes } from './sugestoes.js';
+import { initUsuarios } from './usuarios.js';
+import { initConsultaAtivo } from './consulta-ativo.js';
 import { fmtDateTime } from './ui.js';
 
 // Modo dev: se js/dev-config.local.js existir (nunca commitado — está no
@@ -48,7 +50,7 @@ const userAvatarEl = document.getElementById('user-avatar');
 
 let modulesWired = false;
 
-function showApp(session) {
+async function showApp(session) {
   viewLogin.hidden = true;
   viewApp.hidden = false;
   userEmailEl.textContent = session.user.email;
@@ -65,10 +67,23 @@ function showApp(session) {
     // então NÃO chama initManual (ele faria root.innerHTML quebrar em null).
     // initManual(session);
     initSugestoes(session);
+    initConsultaAtivo(session);
+    initUsuarios(session);
+    await aplicarPermissoes(session);
     atualizarUltimaAtualizacao();
     document.addEventListener('dados-atualizados', atualizarUltimaAtualizacao);
     modulesWired = true;
   }
+}
+
+// Mostra a aba "Usuários" só pra quem tem profiles.role = 'admin'. É só UX —
+// a Edge Function de cadastro (admin-criar-usuario) valida de novo no
+// servidor, então esconder o botão aqui não é a única barreira.
+async function aplicarPermissoes(session) {
+  const btnUsuarios = document.getElementById('tab-btn-usuarios');
+  if (!btnUsuarios) return;
+  const { data } = await supa.from('profiles').select('role').eq('id', session.user.id).single();
+  if (data?.role === 'admin') btnUsuarios.hidden = false;
 }
 
 function showLogin() {

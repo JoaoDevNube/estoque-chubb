@@ -146,11 +146,25 @@
           <span>Módulos manuais</span>
         </button>
         -->
+        <button data-tab="consulta" data-title="Consulta de Ativo" class="tab-btn">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
+          </svg>
+          <span>Consulta de Ativo</span>
+        </button>
         <button data-tab="sugestoes" data-title="Melhorias e sugestões" class="tab-btn">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.4 1 1.2 1 2.3v.5h6v-.5c0-1.1.4-1.9 1-2.3A7 7 0 0 0 12 2z"/>
           </svg>
           <span>Sugestões</span>
+        </button>
+        <!-- Cadastro de Usuários: só aparece pra quem é admin (ver
+             js/main.js, toggle de "hidden" depois de checar profiles.role). -->
+        <button data-tab="usuarios" data-title="Cadastro de Usuários" class="tab-btn" id="tab-btn-usuarios" hidden>
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="9" cy="8" r="3.5"/><path d="M3.5 20c0-3.6 2.5-6 5.5-6s5.5 2.4 5.5 6"/><path d="M16.5 4.5a3.5 3.5 0 0 1 0 7"/><path d="M15 14c2.7.3 4.5 2.6 4.5 6"/>
+          </svg>
+          <span>Usuários</span>
         </button>
       </nav>
 
@@ -192,9 +206,19 @@
         </section>
         -->
 
+        <!-- ---------- CONSULTA DE ATIVO ---------- -->
+        <section id="tab-consulta" class="tab-panel">
+          <div id="consulta-root"></div>
+        </section>
+
         <!-- ---------- SUGESTÕES ---------- -->
         <section id="tab-sugestoes" class="tab-panel">
           <div id="sugestoes-root"></div>
+        </section>
+
+        <!-- ---------- CADASTRO DE USUÁRIOS (admin) ---------- -->
+        <section id="tab-usuarios" class="tab-panel">
+          <div id="usuarios-root"></div>
         </section>
 
       </main>

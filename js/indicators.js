@@ -210,14 +210,14 @@ function buildInventarioBlock(invItens, desvios) {
     total ? fmtPct(acuracidade) : '—', tier(acuracidade ?? 0, 95, 90),
     total ? `${total - divergentes} sem divergência de ${total}` : 'sem lote de inventário',
     'Meta ≥95% · alerta <90%',
-    'Compara o Inventário (aba Consolidado_Estoque_Real) com as bases de Novos Usuários e Desligamento.\nDesvio: quando o status ou patrimônio de um ativo está divergente entre essas bases (ex.: ativo de colaborador desligado que continua aparecendo no inventário).\nSem desvio: quando o ativo está cadastrado corretamente nessas bases.\nPercentual = itens SEM divergência dividido pelo total de itens do inventário.'));
+    'Compara o Inventário (aba Base Ativos Notebooks) com as bases de Novos Usuários e Desligamento.\nDesvio: quando o status ou patrimônio de um ativo está divergente entre essas bases (ex.: ativo de colaborador desligado que continua aparecendo no inventário).\nSem desvio: quando o ativo está cadastrado corretamente nessas bases.\nPercentual = itens SEM divergência dividido pelo total de itens do inventário.'));
   grid.appendChild(kpiCard('Rastreabilidade',
     total ? fmtPct(rastreabilidade) : '—', tier(rastreabilidade ?? 0, 95, 90),
     total ? `${rastreaveis} com patrimônio+local+responsável de ${total}` : '',
     'Meta ≥95% · alerta <90%',
-    'Base: Inventário (aba Consolidado_Estoque_Real).\nConta os itens que têm Patrimônio, Filial e Responsável (nome ou LAN ID) preenchidos ao mesmo tempo.\nPercentual = itens completos dividido pelo total de itens do inventário.'));
+    'Base: Inventário (aba Base Ativos Notebooks).\nConta os itens que têm Patrimônio, Filial e Responsável (nome ou LAN ID) preenchidos ao mesmo tempo.\nPercentual = itens completos dividido pelo total de itens do inventário.'));
   grid.appendChild(kpiCard('Ativos cadastrados', total ? String(total) : '—', 'neutro', '', '',
-    'Base: Inventário (aba Consolidado_Estoque_Real).\nTotal de linhas do último arquivo de inventário enviado.'));
+    'Base: Inventário (aba Base Ativos Notebooks).\nTotal de linhas do último arquivo de inventário enviado.'));
   wrap.appendChild(grid);
 
   wrap.appendChild(el('div', { class: 'section-title' }, [
@@ -227,13 +227,13 @@ function buildInventarioBlock(invItens, desvios) {
   const gridPosse = el('div', { class: 'grid grid-3' });
   gridPosse.appendChild(kpiCard('Em estoque livre', total ? fmtPct(estoqueLivrePct) : '—', 'ok',
     total ? `${emEstoqueLivre} de ${total}` : '', 'Responsável contém "estoque"',
-    'Base: Inventário (aba Consolidado_Estoque_Real), campo Responsável Atual.\nConta os itens cujo responsável contém a palavra "estoque" (ex.: "TI / Estoque").\nPercentual = esses itens dividido pelo total do inventário.'));
+    'Base: Inventário (aba Base Ativos Notebooks), campo Responsável Atual.\nConta os itens cujo responsável contém a palavra "estoque" (ex.: "TI / Estoque").\nPercentual = esses itens dividido pelo total do inventário.'));
   gridPosse.appendChild(kpiCard('Em assistência técnica', total ? fmtPct(assistenciaPct) : '—', 'warn',
     total ? `${emAssistencia} de ${total}` : '', 'Responsável contém "assistência"',
-    'Base: Inventário (aba Consolidado_Estoque_Real), campo Responsável Atual.\nConta os itens cujo responsável contém "assistência", desde que não contenha "estoque".\nPercentual = esses itens dividido pelo total do inventário.'));
+    'Base: Inventário (aba Base Ativos Notebooks), campo Responsável Atual.\nConta os itens cujo responsável contém "assistência", desde que não contenha "estoque".\nPercentual = esses itens dividido pelo total do inventário.'));
   gridPosse.appendChild(kpiCard('Com colaborador vinculado', total ? fmtPct(colaboradorPct) : '—', 'neutro',
     total ? `${comColaborador} de ${total}${semResponsavel ? ` · ${semResponsavel} sem responsável informado` : ''}` : '', '',
-    'Base: Inventário (aba Consolidado_Estoque_Real), campo Responsável Atual.\nConta os itens com responsável preenchido que não entraram nos 2 grupos acima (estoque ou assistência) — ou seja, nome de colaborador.\nPercentual = esses itens dividido pelo total do inventário.'));
+    'Base: Inventário (aba Base Ativos Notebooks), campo Responsável Atual.\nConta os itens com responsável preenchido que não entraram nos 2 grupos acima (estoque ou assistência) — ou seja, nome de colaborador.\nPercentual = esses itens dividido pelo total do inventário.'));
   wrap.appendChild(gridPosse);
 
   // --- Perfil do parque: tipo, marca, filial — com cross-filter (clicar
@@ -271,10 +271,10 @@ function buildAlertasAuditoriaBlock(invItens, total) {
   const grid = el('div', { class: 'grid grid-2' });
   grid.appendChild(chartCard('chart-inv-observacoes', chavesObs, chavesObs.map(c => porObs[c]), chavesObs.map(c => coresObs.get(c)),
     { unidade: 'item(ns)', total,
-      tooltip: 'Base: Inventário (aba Consolidado_Estoque_Real), campo Observações.\nConta quantos itens têm cada texto exato nesse campo, como veio na planilha; vazio vira "Não informado".' }));
+      tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Observações.\nConta quantos itens têm cada texto exato nesse campo, como veio na planilha; vazio vira "Não informado".' }));
   grid.appendChild(donutCard('chart-alerta-auditoria', chavesAlerta, chavesAlerta.map(c => porAlerta[c]), chavesAlerta.map(c => coresAlerta.get(c)),
     { unidade: 'item(ns)', total, centro: 'Itens',
-      tooltip: 'Base: Inventário (aba Consolidado_Estoque_Real), campo Alerta_Auditoria.\nAgrupa pelo texto exato desse campo, como veio na planilha; linha vazia vira "Sem alerta".\nCor por categoria segue o volume (quem tem mais itens pega cor própria) — categorias raras dividem o cinza, senão a rosca inteira ficava cinza quando tem mais de 8 textos diferentes.' }));
+      tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Alerta_Auditoria.\nAgrupa pelo texto exato desse campo, como veio na planilha; linha vazia vira "Sem alerta".\nCor por categoria segue o volume (quem tem mais itens pega cor própria) — categorias raras dividem o cinza, senão a rosca inteira ficava cinza quando tem mais de 8 textos diferentes.' }));
   wrap.appendChild(grid);
   return wrap;
 }
@@ -364,11 +364,11 @@ function buildPerfilDoParque(invItens) {
   function desenharTudo() {
     desenharChip();
     desenharEixo('tipo', colTipo, 'donut', 'chart-perfil-tipo', 'ativo(s)', 'Ativos',
-      'Base: Inventário (aba Consolidado_Estoque_Real), campo Tipo.\nConta quantos itens existem de cada tipo (textos padronizados em maiúsculas antes de agrupar). Clique numa fatia pra filtrar Marca e Filial por esse tipo.');
+      'Base: Inventário (aba Base Ativos Notebooks), campo Tipo.\nConta quantos itens existem de cada tipo (textos padronizados em maiúsculas antes de agrupar). Clique numa fatia pra filtrar Marca e Filial por esse tipo.');
     desenharEixo('marca', colMarca, 'bar', 'chart-perfil-marca', 'ativo(s)', null,
-      'Base: Inventário (aba Consolidado_Estoque_Real), campo Marca.\nConta quantos itens existem de cada marca (textos padronizados em maiúsculas antes de agrupar). Clique numa barra pra filtrar Tipo e Filial por essa marca.');
+      'Base: Inventário (aba Base Ativos Notebooks), campo Marca.\nConta quantos itens existem de cada marca (textos padronizados em maiúsculas antes de agrupar). Clique numa barra pra filtrar Tipo e Filial por essa marca.');
     desenharEixo('filial', colFilial, 'bar', 'chart-perfil-filial', 'ativo(s)', null,
-      'Base: Inventário (aba Consolidado_Estoque_Real), campo Matriz/Filial.\nConta quantos itens existem em cada filial (textos padronizados em maiúsculas antes de agrupar, pra não separar "Rio de Janeiro" de "RIO DE JANEIRO"). Clique numa barra pra filtrar Tipo e Marca por essa filial.');
+      'Base: Inventário (aba Base Ativos Notebooks), campo Matriz/Filial.\nConta quantos itens existem em cada filial (textos padronizados em maiúsculas antes de agrupar, pra não separar "Rio de Janeiro" de "RIO DE JANEIRO"). Clique numa barra pra filtrar Tipo e Marca por essa filial.');
   }
 
   desenharTudo();

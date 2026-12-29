@@ -62,6 +62,7 @@ export async function runCrossCheck() {
       candidatos.push({
         categoria: 'patrimonio', tipo_desvio: 'serial_duplicado', serial,
         patrimonio: items[0].patrimonio,
+        hostname: items[0].hostname,
         descricao: `Serial ${serial} aparece ${items.length}x no inventário (patrimônios: ${items.map(i => i.patrimonio || '—').join(', ')}).`,
       });
     }
@@ -72,12 +73,14 @@ export async function runCrossCheck() {
   // inventário consolidado, isso é o esperado (voltou pro estoque) — não é desvio.
   // O desvio real do desligado é o oposto (ele AINDA aparecer no inventário) e
   // é tratado no bloco abaixo (status_divergente / posse_de_desligado).
-  const origemSerials = new Map(); // serial -> {origem, nome}
-  novosItens.forEach(it => { if (it.serial) origemSerials.set(it.serial.trim().toUpperCase(), { origem: 'Novos Usuários', nome: it.colaborador }); });
+  const origemSerials = new Map(); // serial -> {origem, nome, patrimonio, hostname}
+  novosItens.forEach(it => { if (it.serial) origemSerials.set(it.serial.trim().toUpperCase(), { origem: 'Novos Usuários', nome: it.colaborador, patrimonio: it.patrimonio, hostname: it.hostname }); });
   origemSerials.forEach((info, serial) => {
     if (!invBySerial.has(serial)) {
       candidatos.push({
         categoria: 'patrimonio', tipo_desvio: 'serial_orfao', serial,
+        patrimonio: info.patrimonio,
+        hostname: info.hostname,
         descricao: `Serial ${serial} aparece na base de ${info.origem} (${info.nome || 'sem nome'}) mas não existe no inventário consolidado.`,
       });
     }
@@ -108,12 +111,14 @@ export async function runCrossCheck() {
       if (marcadoRecolhido && !isEstoqueLike) {
         candidatos.push({
           categoria: 'status', tipo_desvio: 'status_divergente', serial: invItem.serial, patrimonio: invItem.patrimonio,
+          hostname: invItem.hostname,
           descricao: `Desligamento (${d.colaborador || d.lan_id}) marca equipamento como recolhido/efetivado, mas inventário ainda mostra status "${invItem.status || '—'}" (não voltou ao estoque).`,
         });
       } else if (!marcadoRecolhido && !isEstoqueLike && invItem.responsavel_lan_id && d.lan_id &&
                  invItem.responsavel_lan_id.trim().toUpperCase() === d.lan_id.trim().toUpperCase()) {
         candidatos.push({
           categoria: 'usuario', tipo_desvio: 'posse_de_desligado', serial: invItem.serial, patrimonio: invItem.patrimonio,
+          hostname: invItem.hostname,
           descricao: `Colaborador desligado ${d.colaborador || ''} (${d.lan_id}) ainda consta como responsável pelo ativo no inventário; status "${invItem.status || '—'}" indica que não foi recolhido.`,
         });
       }

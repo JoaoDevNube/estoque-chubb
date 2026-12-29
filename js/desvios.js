@@ -16,7 +16,9 @@ const TIPO_LABEL = {
 const FILTRO_PENDENTE = '__pendentes__';
 let currentFilterStatus = FILTRO_PENDENTE;
 let currentFilterCategoria = '';
+let currentFilterPatrimonio = '';
 let userId = null;
+let debouncePatrimonio = null;
 
 export function initDesvios(session) {
   userId = session.user.id;
@@ -30,6 +32,7 @@ async function fetchDesvios() {
     if (currentFilterStatus === FILTRO_PENDENTE) q = q.neq('status', 'regularizado');
     else if (currentFilterStatus) q = q.eq('status', currentFilterStatus);
     if (currentFilterCategoria) q = q.eq('categoria', currentFilterCategoria);
+    if (currentFilterPatrimonio.trim()) q = q.ilike('patrimonio', `%${currentFilterPatrimonio.trim()}%`);
     return q;
   });
 }
@@ -57,6 +60,22 @@ async function render() {
     ...['usuario', 'localizacao', 'status', 'movimentacao', 'patrimonio', 'emprestimo_devolucao', 'regularizacao'].map(c =>
       el('option', { value: c, ...(c === currentFilterCategoria ? { selected: 'selected' } : {}) }, [c])),
   ]);
+  const inputPatrimonio = el('input', {
+    type: 'search', class: 'filtro-patrimonio', placeholder: 'Buscar por patrimônio (Ativo)…', value: currentFilterPatrimonio,
+    oninput: (e) => {
+      const valor = e.target.value;
+      clearTimeout(debouncePatrimonio);
+      // render() reconstrói a filter-bar inteira (incl. este input), o que
+      // tiraria o foco no meio da digitação — refoca e recoloca o cursor no
+      // fim depois de cada re-render disparado pelo debounce.
+      debouncePatrimonio = setTimeout(async () => {
+        currentFilterPatrimonio = valor;
+        await render();
+        const inp = document.querySelector('.filtro-patrimonio');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      }, 350);
+    },
+  });
   const btnRecalcular = el('button', {
     class: 'btn btn-sm',
     style: 'margin-left:auto',
@@ -80,6 +99,7 @@ async function render() {
 
   filterBar.appendChild(selStatus);
   filterBar.appendChild(selCategoria);
+  filterBar.appendChild(inputPatrimonio);
   filterBar.appendChild(btnRecalcular);
   root.appendChild(filterBar);
 
@@ -98,7 +118,7 @@ async function render() {
 
   const table = el('table', {}, [
     el('thead', {}, [el('tr', {}, [
-      ...['Identificado em', 'Categoria', 'Tipo', 'Serial', 'Descrição', 'Status', ''].map(h => el('th', {}, [h])),
+      ...['Identificado em', 'Categoria', 'Tipo', 'Serial', 'Ativo', 'Hostname', 'Descrição', 'Status', ''].map(h => el('th', {}, [h])),
     ])]),
   ]);
   const tbody = el('tbody');
@@ -110,6 +130,8 @@ async function render() {
       // reincidência tá desligado em js/crosscheck.js (ver comentário lá).
       el('td', {}, [TIPO_LABEL[d.tipo_desvio] || d.tipo_desvio]),
       el('td', {}, [d.serial || '—']),
+      el('td', {}, [d.patrimonio || '—']),
+      el('td', {}, [d.hostname || '—']),
       el('td', { style: 'max-width:360px;white-space:normal' }, [d.descricao]),
       el('td', {}, [
         el('span', { class: 'pill pill-' + d.status }, [STATUS_LABEL[d.status] || d.status]),

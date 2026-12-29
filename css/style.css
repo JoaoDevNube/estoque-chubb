@@ -234,6 +234,8 @@ tr:hover td{background:var(--bg-soft)}
 .pill-em_andamento{background:#FEF5E0;color:var(--warn)}
 .pill-resolvido{background:#E9F7EF;color:var(--ok)}
 .pill-recusado{background:#F2F2F2;color:var(--text-muted)}
+.pill-role-admin{background:#E8EAF6;color:var(--navy)}
+.pill-role-padrao{background:#F2F2F2;color:var(--text-muted)}
 
 .btn{border:1px solid var(--border);background:#fff;padding:7px 13px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--text)}
 .btn:hover{background:var(--bg-soft)}
@@ -275,3 +277,10 @@ tr:hover td{background:var(--bg-soft)}
 .sub-tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--border)}
 .sub-tab-btn{background:none;border:none;padding:9px 4px;margin-right:16px;font-size:13px;font-weight:600;color:var(--text-muted);border-bottom:2px solid transparent}
 .sub-tab-btn.active{color:var(--navy);border-color:var(--navy)}
+
+/* Consulta de Ativo — card por base + grade rótulo/valor pra cada ocorrência */
+.consulta-resultados{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;align-items:start}
+.consulta-base h3{font-size:14px;margin-bottom:8px}
+.kv-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-bottom:10px;font-size:13px}
+.kv-label{color:var(--text-muted);font-weight:600;white-space:nowrap}
+.kv-value{word-break:break-word}

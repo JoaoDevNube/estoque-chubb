@@ -178,11 +178,11 @@ function mapRow(rawRow, headerMap, schema) {
   return out;
 }
 
-// Pra "inventario", a aba de referência é sempre Consolidado_Estoque_Real
-// (decisão explícita — é a aba já pré-calculada que o cruzamento usa pra
-// bater contra Novos Usuários/Desligamento). Se o arquivo não tiver essa
-// aba, cai pro auto-detect por score como fallback, avisando o usuário.
-const ABA_FIXA_POR_TIPO = { inventario: 'consolidadoestoquereal' };
+// Pra "inventario", a aba de referência é sempre Base Ativos Notebooks
+// (trocado de Consolidado_Estoque_Real por pedido de 29/12/2026 — indicadores
+// e cruzamento passam a olhar pra essa aba). Se o arquivo não tiver essa aba,
+// cai pro auto-detect por score como fallback, avisando o usuário.
+const ABA_FIXA_POR_TIPO = { inventario: 'baseativosnotebooks' };
 
 /**
  * Lê um arquivo (File) e devolve { rows, sheetName, totalSheets } pro tipo de base pedido.
@@ -252,7 +252,7 @@ export async function parseBaseFile(file, tipo) {
     // Base com aba de referência fixa, mas o arquivo não tem essa aba —
     // caiu no auto-detect por score como fallback. Avisa, porque pode ter
     // pego uma aba diferente da que o cruzamento espera.
-    ambiguidade = `Não encontrei a aba "Consolidado_Estoque_Real" em ${file.name}; usei auto-detecção e peguei "${best.sheetName}" (score ${best.score}). Confira se é a aba certa — o ideal é o arquivo ter a aba "Consolidado_Estoque_Real".`;
+    ambiguidade = `Não encontrei a aba "Base Ativos Notebooks" em ${file.name}; usei auto-detecção e peguei "${best.sheetName}" (score ${best.score}). Confira se é a aba certa — o ideal é o arquivo ter a aba "Base Ativos Notebooks".`;
   } else if (!usandoAbaFixa) {
     // Se mais de uma aba parecia compatível, avisa — pode ter escolhido a
     // errada quando o arquivo ainda tem abas antigas/calculadas junto da base crua.
