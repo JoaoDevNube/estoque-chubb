@@ -1,4 +1,5 @@
-import { supa } from './supa.js';
+import { supa, selectAll } from './supa.js';
+import { runCrossCheck } from './crosscheck.js';
 import { el, toast, openModal, fmtDate, escapeHtml } from './ui.js';
 
 const STATUS_LABEL = {
@@ -20,12 +21,12 @@ export function initDesvios(session) {
 }
 
 async function fetchDesvios() {
-  let q = supa.from('desvios').select('*').order('created_at', { ascending: false }).limit(500);
-  if (currentFilterStatus) q = q.eq('status', currentFilterStatus);
-  if (currentFilterCategoria) q = q.eq('categoria', currentFilterCategoria);
-  const { data, error } = await q;
-  if (error) throw error;
-  return data;
+  return selectAll((from, to) => {
+    let q = supa.from('desvios').select('*').order('created_at', { ascending: false }).range(from, to);
+    if (currentFilterStatus) q = q.eq('status', currentFilterStatus);
+    if (currentFilterCategoria) q = q.eq('categoria', currentFilterCategoria);
+    return q;
+  });
 }
 
 async function render() {
@@ -50,8 +51,30 @@ async function render() {
     ...['usuario', 'localizacao', 'status', 'movimentacao', 'patrimonio', 'emprestimo_devolucao', 'regularizacao'].map(c =>
       el('option', { value: c, ...(c === currentFilterCategoria ? { selected: 'selected' } : {}) }, [c])),
   ]);
+  const btnRecalcular = el('button', {
+    class: 'btn btn-sm',
+    style: 'margin-left:auto',
+    onclick: async (e) => {
+      e.target.disabled = true;
+      e.target.textContent = 'Recalculando…';
+      try {
+        const result = await runCrossCheck();
+        toast(result.ok
+          ? `Cruzamento refeito: ${result.novos} desvio(s) novo(s) identificado(s).`
+          : result.message, result.ok ? 'ok' : 'err');
+        document.dispatchEvent(new CustomEvent('dados-atualizados'));
+      } catch (err) {
+        toast('Erro ao recalcular: ' + err.message, 'err');
+      } finally {
+        e.target.disabled = false;
+        e.target.textContent = 'Recalcular cruzamento';
+      }
+    },
+  }, ['Recalcular cruzamento']);
+
   filterBar.appendChild(selStatus);
   filterBar.appendChild(selCategoria);
+  filterBar.appendChild(btnRecalcular);
   root.appendChild(filterBar);
 
   const tableWrap = el('div', { class: 'card' }, [el('div', { class: 'empty-state' }, ['Carregando…'])]);

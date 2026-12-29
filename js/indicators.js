@@ -1,4 +1,4 @@
-import { supa } from './supa.js';
+import { supa, selectAll } from './supa.js';
 import { latestUpload } from './crosscheck.js';
 import { el, fmtPct, fmtDate, diasUteis } from './ui.js';
 
@@ -64,13 +64,16 @@ async function render() {
       latestUpload('garantia'),
       latestUpload('furto'),
       latestUpload('cabos'),
-      supa.from('desvios').select('*').then(r => { if (r.error) throw r.error; return r.data; }),
-      supa.from('emprestimos').select('*').then(r => { if (r.error) throw r.error; return r.data; }),
-      supa.from('checklist_armazenamento').select('*').order('data_vistoria', { ascending: false }).then(r => { if (r.error) throw r.error; return r.data; }),
+      selectAll((from, to) => supa.from('desvios').select('*').range(from, to)),
+      selectAll((from, to) => supa.from('emprestimos').select('*').range(from, to)),
+      selectAll((from, to) => supa.from('checklist_armazenamento').select('*').order('data_vistoria', { ascending: false }).range(from, to)),
       supa.from('auditoria_cronograma').select('*').order('created_at', { ascending: false }).limit(1).then(r => { if (r.error) throw r.error; return r.data; }),
     ]);
 
-    const itensDoLote = async (tabela, upload) => upload ? (await supa.from(tabela).select('*').eq('upload_id', upload.id)).data || [] : [];
+    // select('*') puro no Supabase trunca em ~1000 linhas por padrão — sem
+    // isso o Inventário (2014 itens) aparecia com "1000 ativos cadastrados".
+    const itensDoLote = async (tabela, upload) =>
+      upload ? selectAll((from, to) => supa.from(tabela).select('*').eq('upload_id', upload.id).range(from, to)) : [];
     const [invItens, garantiaItens, furtoItens, cabosItens] = await Promise.all([
       itensDoLote('inventario_itens', upInv),
       itensDoLote('garantia_itens', upGarantia),

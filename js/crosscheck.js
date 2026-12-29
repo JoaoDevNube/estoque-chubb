@@ -1,4 +1,4 @@
-import { supa } from './supa.js';
+import { supa, selectAll } from './supa.js';
 
 const ESTOQUE_RE = /ESTOQUE|DESCARTE|DISPONIVEL/;
 const RECOLHIDO_RE = /RECOLHID|EFETIVAD|DEVOLV/;
@@ -16,9 +16,7 @@ export async function latestUpload(tipo) {
 
 async function itensDoUpload(tabela, uploadId) {
   if (!uploadId) return [];
-  const { data, error } = await supa.from(tabela).select('*').eq('upload_id', uploadId);
-  if (error) throw error;
-  return data;
+  return selectAll((from, to) => supa.from(tabela).select('*').eq('upload_id', uploadId).range(from, to));
 }
 
 /**
@@ -115,9 +113,8 @@ export async function runCrossCheck() {
   });
 
   // --- grava, evitando duplicar desvio já aberto; marca reincidência ---
-  const { data: existentes, error: errExist } = await supa
-    .from('desvios').select('id, serial, tipo_desvio, status').order('created_at', { ascending: false });
-  if (errExist) throw errExist;
+  const existentes = await selectAll((from, to) => supa
+    .from('desvios').select('id, serial, tipo_desvio, status').order('created_at', { ascending: false }).range(from, to));
 
   const abertosKey = new Set();
   const regularizadosPorChave = new Map();
