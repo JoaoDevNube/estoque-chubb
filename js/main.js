@@ -88,6 +88,20 @@ async function atualizarUltimaAtualizacao() {
   })());
 }
 
+// Tooltip (.has-tip) sempre nasce "pra cima" no CSS; card perto do topo da
+// página (ex.: primeira linha do dashboard) não tem espaço acima e o balão
+// fica cortado pelo navegador. Decide na hora do hover se cabe em cima —
+// senão troca pra baixo (classe .tip-below, ver css/style.css).
+function wireTooltips() {
+  document.addEventListener('mouseover', (e) => {
+    const el = e.target.closest('.has-tip');
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.classList.toggle('tip-below', rect.top < 170);
+  });
+}
+wireTooltips();
+
 function wireTabs() {
   const tabs = document.getElementById('app-tabs');
   const pageTitle = document.getElementById('page-title');

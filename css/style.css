@@ -151,6 +151,10 @@ a{color:var(--navy)}
 .has-tip:hover::after,.has-tip:hover::before{opacity:1;visibility:visible}
 .has-tip:hover::after{transform:translateX(-50%) translateY(0)}
 
+/* Card perto do topo da página: tooltip não cabe acima, mostra abaixo do card */
+.has-tip.tip-below::after{bottom:auto;top:calc(100% + 10px);transform:translateX(-50%) translateY(-4px)}
+.has-tip.tip-below::before{bottom:auto;top:calc(100% + 4px);border-top-color:transparent;border-bottom-color:#1a1a22}
+
 /* ---------- gráficos ---------- */
 .chart-card{padding-top:16px}
 .chart-card .chart-wrap{position:relative;width:100%}
