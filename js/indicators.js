@@ -220,8 +220,11 @@ function buildDesviosBlock(desvios) {
     .map(d => diasUteis(d.data_identificacao, d.data_regularizacao));
   const tempoMedio = tempos.length ? tempos.reduce((a, b) => a + b, 0) / tempos.length : null;
 
+  // Só os pendentes (ainda não regularizados) — o foco do gráfico é mostrar
+  // o que falta ajustar, não o histórico completo já resolvido.
   const porCategoria = {};
-  desvios.forEach(d => { porCategoria[d.categoria] = (porCategoria[d.categoria] || 0) + 1; });
+  abertos.forEach(d => { porCategoria[d.categoria] = (porCategoria[d.categoria] || 0) + 1; });
+  const totalPendentes = abertos.length;
 
   const wrap = el('div', {});
   wrap.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['3. Desvios e regularização'])]));
@@ -243,11 +246,11 @@ function buildDesviosBlock(desvios) {
 
   wrap.appendChild(el('div', { class: 'section-title' }, [
     el('h2', {}, ['Desvios por categoria']),
-    el('span', { class: 'hint' }, [total ? `${total} identificados no total` : '']),
+    el('span', { class: 'hint' }, [totalPendentes ? `${totalPendentes} pendente(s) de ajuste` : 'Nenhum pendente']),
   ]));
   const cats = Object.keys(porCategoria);
-  wrap.appendChild(donutCard('chart-categorias', cats.map(c => CATEGORY_LABEL[c] || c), cats.map(c => porCategoria[c]), cats.map(corDaCategoria), { unidade: 'desvio(s)', total, centro: 'Total',
-    tooltip: 'Base: tabela de Desvios, campo Categoria.\nConta quantos desvios (abertos e regularizados) existem em cada categoria.' }));
+  wrap.appendChild(donutCard('chart-categorias', cats.map(c => CATEGORY_LABEL[c] || c), cats.map(c => porCategoria[c]), cats.map(corDaCategoria), { unidade: 'desvio(s)', total: totalPendentes, centro: 'Pendentes',
+    tooltip: 'Base: tabela de Desvios, campo Categoria.\nConta só os desvios AINDA PENDENTES (status diferente de regularizado) em cada categoria — os já regularizados ficam de fora; o percentual de regularizados tem seu próprio indicador no card "Regularização" acima.' }));
   return wrap;
 }
 

@@ -10,7 +10,11 @@ const TIPO_LABEL = {
   status_divergente: 'Status divergente', posse_de_desligado: 'Posse de desligado',
 };
 
-let currentFilterStatus = '';
+// Foco da página é o que ainda precisa de ajuste — por padrão mostra só os
+// pendentes (tudo que não é "regularizado"). "Todos os status" e
+// "Regularizado" ficam disponíveis no filtro pra quem quiser conferir o OK.
+const FILTRO_PENDENTE = '__pendentes__';
+let currentFilterStatus = FILTRO_PENDENTE;
 let currentFilterCategoria = '';
 let userId = null;
 
@@ -23,7 +27,8 @@ export function initDesvios(session) {
 async function fetchDesvios() {
   return selectAll((from, to) => {
     let q = supa.from('desvios').select('*').order('created_at', { ascending: false }).range(from, to);
-    if (currentFilterStatus) q = q.eq('status', currentFilterStatus);
+    if (currentFilterStatus === FILTRO_PENDENTE) q = q.neq('status', 'regularizado');
+    else if (currentFilterStatus) q = q.eq('status', currentFilterStatus);
     if (currentFilterCategoria) q = q.eq('categoria', currentFilterCategoria);
     return q;
   });
@@ -34,13 +39,14 @@ async function render() {
   root.innerHTML = '';
   root.appendChild(el('div', { class: 'section-title' }, [
     el('h2', {}, ['Matriz de desvios']),
-    el('span', { class: 'hint' }, ['Gerados pelo cruzamento automático + tratativa manual']),
+    el('span', { class: 'hint' }, ['Gerados pelo cruzamento automático + tratativa manual · por padrão mostra só os pendentes de ajuste']),
   ]));
 
   const filterBar = el('div', { class: 'filter-bar' });
   const selStatus = el('select', {
     onchange: (e) => { currentFilterStatus = e.target.value; render(); },
   }, [
+    el('option', { value: FILTRO_PENDENTE, ...(currentFilterStatus === FILTRO_PENDENTE ? { selected: 'selected' } : {}) }, ['Pendentes (padrão)']),
     el('option', { value: '' }, ['Todos os status']),
     ...Object.entries(STATUS_LABEL).map(([v, l]) => el('option', { value: v, ...(v === currentFilterStatus ? { selected: 'selected' } : {}) }, [l])),
   ]);
