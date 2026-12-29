@@ -148,7 +148,7 @@ async function render() {
   });
   table.appendChild(tbody);
   tableWrap.innerHTML = '';
-  tableWrap.appendChild(table);
+  tableWrap.appendChild(el('div', { class: 'table-wrap' }, [table]));
 }
 
 function openEdit(d) {

@@ -107,7 +107,7 @@ async function render() {
   });
   table.appendChild(tbody);
   tableWrap.innerHTML = '';
-  tableWrap.appendChild(table);
+  tableWrap.appendChild(el('div', { class: 'table-wrap' }, [table]));
 }
 
 async function lerErroBody(error) {

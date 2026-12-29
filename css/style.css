@@ -221,6 +221,10 @@ a{color:var(--navy)}
 #dash-root > div:first-child > .section-title:first-child{margin-top:0}
 .section-title .hint{font-size:12.5px;color:var(--text-muted);font-weight:400}
 
+/* Tabelas largas (Desvios, Usuários, Sugestões) rolam na horizontal dentro
+   do próprio cartão em telas estreitas, em vez de estourar a página inteira
+   (o que arrastava o menu lateral junto e quebrava o layout no celular). */
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
 th{font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--text-muted);font-weight:700}
