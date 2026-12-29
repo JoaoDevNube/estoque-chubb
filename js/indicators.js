@@ -142,7 +142,7 @@ function buildInventarioBlock(invItens, desvios) {
     total ? fmtPct(acuracidade) : '—', tier(acuracidade ?? 0, 95, 90),
     total ? `${total - divergentes} sem divergência de ${total}` : 'sem lote de inventário',
     'Meta ≥95% · alerta <90%',
-    'Base: Inventário (aba Consolidado_Estoque_Real) cruzado com a tabela de Desvios.\nUm item conta como "divergente" quando tem um desvio de status ou patrimônio ainda em aberto.\nPercentual = itens SEM divergência dividido pelo total de itens do inventário.'));
+    'Compara o Inventário (aba Consolidado_Estoque_Real) com as bases de Novos Usuários e Desligamento.\nDesvio: quando o status ou patrimônio de um ativo está divergente entre essas bases (ex.: ativo de colaborador desligado que continua aparecendo no inventário).\nSem desvio: quando o ativo está cadastrado corretamente nessas bases.\nPercentual = itens SEM divergência dividido pelo total de itens do inventário.'));
   grid.appendChild(kpiCard('Rastreabilidade',
     total ? fmtPct(rastreabilidade) : '—', tier(rastreabilidade ?? 0, 95, 90),
     total ? `${rastreaveis} com patrimônio+local+responsável de ${total}` : '',
@@ -286,7 +286,7 @@ function buildDesviosPorCategoriaBlock(desvios) {
   ]));
   const cats = Object.keys(porCategoria);
   wrap.appendChild(donutCard('chart-categorias', cats.map(c => CATEGORY_LABEL[c] || c), cats.map(c => porCategoria[c]), cats.map(corDaCategoria), { unidade: 'desvio(s)', total: totalPendentes, centro: 'Pendentes',
-    tooltip: 'Base: tabela de Desvios, campo Categoria.\nConta só os desvios AINDA PENDENTES (status diferente de regularizado) em cada categoria — os já regularizados ficam de fora.' }));
+    tooltip: 'Compara o Inventário com as bases de Novos Usuários e Desligamento.\nDesvio: ativo com status, patrimônio ou posse divergente entre essas bases, ainda não corrigido.\nMostra só os desvios PENDENTES por categoria — os já corrigidos (regularizados) ficam de fora.' }));
   return wrap;
 }
 
@@ -311,17 +311,17 @@ function buildDesviosBlock(desvios) {
   const grid = el('div', { class: 'grid grid-4' });
   grid.appendChild(kpiCard('Regularização', total ? fmtPct(regularizacaoPct) : '—', tier(regularizacaoPct ?? 0, 90, 80),
     `${regularizados} de ${total} identificados`, 'Meta ≥90% · alerta <80%',
-    'Base: tabela de Desvios (criada cruzando Inventário + Novos Usuários + Desligamento).\nPercentual de desvios já identificados que foram marcados como regularizados.'));
+    'Desvios: divergências encontradas comparando Inventário, Novos Usuários e Desligamento (ex.: ativo desligado que continua no inventário, ou status/patrimônio que não batem).\nPercentual de desvios já identificados que foram marcados como regularizados (corrigidos).'));
   grid.appendChild(kpiCard('Pendências vencidas', abertos.length ? fmtPct(pendentesVencidasPct) : '—', tierInverso(pendentesVencidasPct ?? 0, 5, 10),
     `${vencidas} vencida(s) de ${abertos.length} aberta(s)`, 'Meta ≤5% · alerta >10%',
-    'Base: tabela de Desvios.\nDos desvios ainda em aberto, conta quantos já passaram do prazo combinado para resolver (prazo_acordado antes de hoje).\nPercentual = desvios vencidos dividido pelo total de desvios abertos.'));
+    'Desvios: divergências entre Inventário, Novos Usuários e Desligamento ainda não corrigidas.\nDos desvios ainda em aberto, conta quantos já passaram do prazo combinado para resolver.\nPercentual = desvios vencidos dividido pelo total de desvios abertos.'));
   grid.appendChild(kpiCard('Tempo médio de regularização', tempoMedio !== null ? tempoMedio.toFixed(1) + ' dias úteis' : '—',
     tempoMedio !== null ? (tempoMedio <= 5 ? 'ok' : tempoMedio > 7 ? 'danger' : 'warn') : '',
     `${tempos.length} regularizado(s) com datas`, 'Meta ≤5 dias · alerta >7 dias',
-    'Base: tabela de Desvios.\nMédia de dias úteis entre a data em que o desvio foi identificado e a data em que foi regularizado.\nConsidera só os desvios já regularizados que têm as duas datas preenchidas.'));
+    'Desvios: divergências entre Inventário, Novos Usuários e Desligamento.\nMédia de dias úteis entre a data em que o desvio foi identificado e a data em que foi corrigido (regularizado).\nConsidera só os desvios já regularizados que têm as duas datas preenchidas.'));
   grid.appendChild(kpiCard('Reincidência', total ? fmtPct(reincidenciaPct) : '—', tierInverso(reincidenciaPct ?? 0, 5, 10),
     `${reincidentes} de ${total}`, 'Meta ≤5% · alerta >10%',
-    'Base: tabela de Desvios, campo reincidente.\nUm desvio é reincidente quando o mesmo serial e tipo de problema já tinha sido regularizado antes e voltou a acontecer.\nPercentual = reincidentes dividido pelo total de desvios.'));
+    'Desvios: divergências entre Inventário, Novos Usuários e Desligamento.\nUm desvio é reincidente quando o mesmo serial e tipo de problema já tinha sido corrigido antes e voltou a acontecer.\nPercentual = reincidentes dividido pelo total de desvios.'));
   wrap.appendChild(grid);
   return wrap;
 }
@@ -530,10 +530,10 @@ function buildGovernancaBlock(desvios) {
   const grid = el('div', { class: 'grid grid-4' });
   grid.appendChild(kpiCard('Justificativas com evidências', comJustificativa.length ? fmtPct(evidenciasPct) : '—', tier(evidenciasPct ?? 0, 95, 90),
     `${comEvidencia.length} de ${comJustificativa.length} justificadas`, 'Meta ≥95% · alerta <90%',
-    'Base: tabela de Desvios.\nDos desvios que têm uma justificativa escrita, conta quantos também têm um link de evidência anexado.\nPercentual = com evidência dividido pelo total que tem justificativa.'));
+    'Desvios: divergências entre Inventário, Novos Usuários e Desligamento.\nDos desvios que têm uma justificativa escrita, conta quantos também têm um link de evidência anexado.\nPercentual = com evidência dividido pelo total que tem justificativa.'));
   grid.appendChild(kpiCard('Aprovação das justificativas', avaliados.length ? fmtPct(aprovacaoPct) : '—', tier(aprovacaoPct ?? 0, 90, 80),
     `${aprovados.length} de ${avaliados.length} avaliadas`, 'Meta ≥90% · alerta <80%',
-    'Base: tabela de Desvios, campo "aprovado pela Chubb".\nDos desvios que a Chubb já avaliou, conta quantos foram aprovados.\nPercentual = aprovados dividido pelo total já avaliado.'));
+    'Desvios: divergências entre Inventário, Novos Usuários e Desligamento.\nDos desvios que a Chubb já avaliou, conta quantos foram aprovados.\nPercentual = aprovados dividido pelo total já avaliado.'));
   grid.appendChild(kpiCard('Movimentações no prazo', '—', '', '', 'Precisa de SLA por tipo de movimentação definido com a Chubb — ainda não configurado.',
     'Ainda sem dados: falta combinar com a Chubb um prazo (SLA) por tipo de movimentação para dar pra calcular este indicador.'));
   grid.appendChild(kpiCard('Conformidade das movimentações', '—', '', '', 'Idem — depende da definição de critérios/evidências obrigatórias por movimentação.',
