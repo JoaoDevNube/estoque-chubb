@@ -165,46 +165,105 @@ function buildInventarioBlock(invItens, desvios) {
     'Base: Inventário (aba Consolidado_Estoque_Real), campo Responsável Atual.\nConta os itens com responsável preenchido que não entraram nos 2 grupos acima (estoque ou assistência) — ou seja, nome de colaborador.\nPercentual = esses itens dividido pelo total do inventário.'));
   wrap.appendChild(gridPosse);
 
-  // --- Perfil do parque: tipo, marca, filial — dados já coletados no
-  // upload do Inventário, só não tinham visual ainda ---
-  const porTipo = contarPorChaveNormalizada(invItens, 'tipo');
-  const porMarca = contarPorChaveNormalizada(invItens, 'marca');
-  const porFilial = contarPorChaveNormalizada(invItens, 'filial');
+  // --- Perfil do parque: tipo, marca, filial — com cross-filter (clicar
+  // numa fatia/barra filtra os outros 2 gráficos) ---
+  wrap.appendChild(buildPerfilDoParque(invItens));
+  return wrap;
+}
 
+// Cross-filter entre os 3 gráficos de perfil (tipo/marca/filial): clicar
+// numa fatia/barra filtra os OUTROS 2 pelo valor clicado; clicar de novo na
+// mesma categoria limpa esse filtro. Um clique só mexe nos outros 2 — o
+// próprio gráfico clicado sempre mostra todas as suas categorias (só
+// destacando a selecionada), senão ele "desapareceria" sozinho ao filtrar.
+function buildPerfilDoParque(invItens) {
+  const CAMPOS = ['tipo', 'marca', 'filial'];
+  const filtro = { tipo: null, marca: null, filial: null };
+
+  const valor = (it, campo) => {
+    const bruto = (it[campo] || '').toString().trim();
+    return bruto ? bruto.toUpperCase() : 'NÃO INFORMADO';
+  };
+
+  // Cores fixas por categoria, calculadas UMA VEZ a partir do conjunto
+  // completo (sem filtro) — assim a cor de uma marca/filial/tipo nunca muda
+  // quando o filtro troca quais categorias aparecem (regra: cor segue a
+  // identidade, nunca o filtro ou o rank).
+  const coresPorCampo = {};
+  CAMPOS.forEach(campo => {
+    const chavesGlobais = new Set(invItens.map(it => valor(it, campo)));
+    coresPorCampo[campo] = coresParaChavesAbertas([...chavesGlobais]);
+  });
+
+  // Itens filtrados por todos os eixos ATIVOS exceto `exceto` (o eixo que
+  // está sendo desenhado sempre mostra todas as suas categorias).
+  function itensFiltrados(exceto) {
+    return invItens.filter(it => CAMPOS.every(c => (c === exceto || !filtro[c]) || valor(it, c) === filtro[c]));
+  }
+
+  const wrap = el('div', {});
   wrap.appendChild(el('div', { class: 'section-title' }, [
     el('h2', {}, ['Perfil do parque']),
-    el('span', { class: 'hint' }, ['Por tipo, marca e filial']),
+    el('span', { class: 'hint' }, ['Por tipo, marca e filial — clique numa fatia/barra pra filtrar os outros 2']),
   ]));
+  const chipArea = el('div', {});
+  wrap.appendChild(chipArea);
   const gridPerfil = el('div', { class: 'grid grid-3' });
-
-  const coresTipo = coresParaChavesAbertas(Object.keys(porTipo));
-  const chavesTipo = chavesPorValorDesc(porTipo);
-  const colTipo = el('div', {}, [
-    el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por tipo']),
-    donutCard('chart-perfil-tipo', chavesTipo, chavesTipo.map(c => porTipo[c]), chavesTipo.map(c => coresTipo.get(c)), { unidade: 'ativo(s)', total, centro: 'Ativos',
-      tooltip: 'Base: Inventário (aba Consolidado_Estoque_Real), campo Tipo.\nConta quantos itens existem de cada tipo (os textos são padronizados em maiúsculas antes de agrupar, pra não separar duplicados por acento ou caixa).' }),
-  ]);
+  const colTipo = el('div', {}, [el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por tipo'])]);
+  const colMarca = el('div', {}, [el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por marca'])]);
+  const colFilial = el('div', {}, [el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por filial'])]);
   gridPerfil.appendChild(colTipo);
-
-  const coresMarca = coresParaChavesAbertas(Object.keys(porMarca));
-  const chavesMarca = chavesPorValorDesc(porMarca);
-  const colMarca = el('div', {}, [
-    el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por marca']),
-    chartCard('chart-perfil-marca', chavesMarca, chavesMarca.map(c => porMarca[c]), chavesMarca.map(c => coresMarca.get(c)), { unidade: 'ativo(s)', total,
-      tooltip: 'Base: Inventário (aba Consolidado_Estoque_Real), campo Marca.\nConta quantos itens existem de cada marca (os textos são padronizados em maiúsculas antes de agrupar, pra não separar duplicados por acento ou caixa).' }),
-  ]);
   gridPerfil.appendChild(colMarca);
-
-  const coresFilial = coresParaChavesAbertas(Object.keys(porFilial));
-  const chavesFilial = chavesPorValorDesc(porFilial);
-  const colFilial = el('div', {}, [
-    el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por filial']),
-    chartCard('chart-perfil-filial', chavesFilial, chavesFilial.map(c => porFilial[c]), chavesFilial.map(c => coresFilial.get(c)), { unidade: 'ativo(s)', total,
-      tooltip: 'Base: Inventário (aba Consolidado_Estoque_Real), campo Matriz/Filial.\nConta quantos itens existem em cada filial (os textos são padronizados em maiúsculas antes de agrupar, pra não separar "Rio de Janeiro" de "RIO DE JANEIRO" como se fossem lugares diferentes).' }),
-  ]);
   gridPerfil.appendChild(colFilial);
-
   wrap.appendChild(gridPerfil);
+
+  function clicar(campo, chave) {
+    filtro[campo] = (filtro[campo] === chave) ? null : chave;
+    desenharTudo();
+  }
+
+  function desenharChip() {
+    chipArea.innerHTML = '';
+    const ativos = CAMPOS.filter(c => filtro[c]);
+    if (!ativos.length) return;
+    const chip = el('div', { class: 'perfil-filtro-chip' }, [
+      el('span', {}, ['Filtrando por ' + ativos.map(c => `${c}: ${filtro[c]}`).join(' · ')]),
+      el('button', { class: 'btn btn-sm', onclick: () => { CAMPOS.forEach(c => filtro[c] = null); desenharTudo(); } }, ['Limpar filtro']),
+    ]);
+    chipArea.appendChild(chip);
+  }
+
+  function desenharEixo(campo, coluna, tipoGrafico, canvasId, unidade, centro, tooltipBase) {
+    const itens = itensFiltrados(campo);
+    const mapa = {};
+    itens.forEach(it => { const v = valor(it, campo); mapa[v] = (mapa[v] || 0) + 1; });
+    const chaves = chavesPorValorDesc(mapa);
+    const cores = chaves.map(c => {
+      const base = coresPorCampo[campo].get(c);
+      return (filtro[campo] && filtro[campo] !== c) ? comAlpha(base, 0.25) : base;
+    });
+    const totalEixo = itens.length;
+    const onClick = (i) => clicar(campo, chaves[i]);
+
+    while (coluna.children.length > 1) coluna.removeChild(coluna.lastChild);
+    if (tipoGrafico === 'donut') {
+      coluna.appendChild(donutCard(canvasId, chaves, chaves.map(c => mapa[c]), cores, { unidade, total: totalEixo, centro, tooltip: tooltipBase, onClick }));
+    } else {
+      coluna.appendChild(chartCard(canvasId, chaves, chaves.map(c => mapa[c]), cores, { unidade, total: totalEixo, tooltip: tooltipBase, onClick }));
+    }
+  }
+
+  function desenharTudo() {
+    desenharChip();
+    desenharEixo('tipo', colTipo, 'donut', 'chart-perfil-tipo', 'ativo(s)', 'Ativos',
+      'Base: Inventário (aba Consolidado_Estoque_Real), campo Tipo.\nConta quantos itens existem de cada tipo (textos padronizados em maiúsculas antes de agrupar). Clique numa fatia pra filtrar Marca e Filial por esse tipo.');
+    desenharEixo('marca', colMarca, 'bar', 'chart-perfil-marca', 'ativo(s)', null,
+      'Base: Inventário (aba Consolidado_Estoque_Real), campo Marca.\nConta quantos itens existem de cada marca (textos padronizados em maiúsculas antes de agrupar). Clique numa barra pra filtrar Tipo e Filial por essa marca.');
+    desenharEixo('filial', colFilial, 'bar', 'chart-perfil-filial', 'ativo(s)', null,
+      'Base: Inventário (aba Consolidado_Estoque_Real), campo Matriz/Filial.\nConta quantos itens existem em cada filial (textos padronizados em maiúsculas antes de agrupar, pra não separar "Rio de Janeiro" de "RIO DE JANEIRO"). Clique numa barra pra filtrar Tipo e Marca por essa filial.');
+  }
+
+  desenharTudo();
   return wrap;
 }
 
@@ -281,31 +340,44 @@ const valueLabelPlugin = {
 
 // Card com um gráfico de barras (categoria = identidade, cor fixa por item)
 // + legenda própria abaixo. Reaproveitado por garantia, furto, cabos.
-function chartCard(canvasId, labels, values, colors, { unidade = '', total = null, tooltip = '' } = {}) {
+// onClick(index) opcional: card vira clicável (cursor de mão + destaque no
+// hover) e cada fatia/barra avisa seu índice quando clicada — usado pro
+// cross-filter do "Perfil do parque".
+function chartCard(canvasId, labels, values, colors, { unidade = '', total = null, tooltip = '', onClick = null } = {}) {
   const chartWrap = el('div', { class: 'chart-wrap' }, [el('canvas', { id: canvasId })]);
   const legend = el('div', { class: 'chart-legend', id: canvasId + '-legend' });
   const attrs = { class: 'card chart-card' + (tooltip ? ' has-tip' : '') };
   if (tooltip) attrs['data-tip'] = tooltip;
   const card = el('div', attrs, [chartWrap, legend]);
-  queueMicrotask(() => desenharGraficoBarras(canvasId, labels, values, colors, { unidade, total }));
+  queueMicrotask(() => desenharGraficoBarras(canvasId, labels, values, colors, { unidade, total, onClick }));
   return card;
 }
 
 // Card com gráfico de rosca (poucas categorias, valores bem distintos entre
 // si — barra fica esparsa demais; rosca mostra a proporção do total de uma
 // vez, com o total no centro). Mesma regra de cor fixa por categoria.
-function donutCard(canvasId, labels, values, colors, { unidade = '', total = null, centro = '', tooltip = '' } = {}) {
+function donutCard(canvasId, labels, values, colors, { unidade = '', total = null, centro = '', tooltip = '', onClick = null } = {}) {
   const chartWrap = el('div', { class: 'chart-wrap chart-wrap-donut' }, [el('canvas', { id: canvasId })]);
   const legend = el('div', { class: 'chart-legend', id: canvasId + '-legend' });
   const attrs = { class: 'card chart-card' + (tooltip ? ' has-tip' : '') };
   if (tooltip) attrs['data-tip'] = tooltip;
   const card = el('div', attrs, [chartWrap, legend]);
-  queueMicrotask(() => desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total, centro }));
+  queueMicrotask(() => desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total, centro, onClick }));
   return card;
 }
 
-function desenharGraficoBarras(canvasId, labels, values, colors, { unidade, total }) {
-  const ctx = document.getElementById(canvasId);
+// Converte "#rrggbb" em "rgba(...)" com opacidade — usado pra apagar as
+// fatias/barras não selecionadas quando um filtro de cross-filter tá ativo,
+// sem trocar a cor (identidade) de nenhuma categoria.
+function comAlpha(hex, alpha) {
+  const h = (hex || '').replace('#', '');
+  if (h.length !== 6) return hex;
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function desenharGraficoBarras(canvasId, labels, values, colors, { unidade, total, onClick = null }) {
+  let ctx = document.getElementById(canvasId);
   const legendEl = document.getElementById(canvasId + '-legend');
   if (!ctx) return;
   if (chartRefs.has(canvasId)) chartRefs.get(canvasId).destroy();
@@ -315,6 +387,7 @@ function desenharGraficoBarras(canvasId, labels, values, colors, { unidade, tota
     legendEl.innerHTML = '';
     return;
   }
+  if (ctx.tagName !== 'CANVAS') { const novo = el('canvas', { id: canvasId }); ctx.replaceWith(novo); ctx = novo; }
 
   const gridColor = cssVar('--chart-grid');
   const axisColor = cssVar('--chart-axis');
@@ -334,16 +407,22 @@ function desenharGraficoBarras(canvasId, labels, values, colors, { unidade, tota
         y: { beginAtZero: true, ticks: { precision: 0, color: inkMuted }, grid: { color: gridColor, drawTicks: false }, border: { color: axisColor } },
         x: { ticks: { color: inkMuted }, grid: { display: false }, border: { color: axisColor } },
       },
+      ...(onClick ? {
+        onClick: (evt, elements) => { if (elements.length) onClick(elements[0].index); },
+        onHover: (evt, elements) => { evt.native.target.style.cursor = elements.length ? 'pointer' : 'default'; },
+      } : {}),
     },
   });
   chartRefs.set(canvasId, chart);
 
   legendEl.innerHTML = '';
   labels.forEach((label, i) => {
-    legendEl.appendChild(el('span', { class: 'chart-legend-item' }, [
+    const item = el('span', { class: 'chart-legend-item' + (onClick ? ' chart-legend-clicavel' : '') }, [
       el('span', { class: 'chart-legend-swatch', style: `background:${colors[i]}` }),
       `${label} (${values[i]})`,
-    ]));
+    ]);
+    if (onClick) item.addEventListener('click', () => onClick(i));
+    legendEl.appendChild(item);
   });
 }
 
@@ -373,8 +452,8 @@ function centerTextPlugin(total, centro) {
   };
 }
 
-function desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total, centro }) {
-  const ctx = document.getElementById(canvasId);
+function desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total, centro, onClick = null }) {
+  let ctx = document.getElementById(canvasId);
   const legendEl = document.getElementById(canvasId + '-legend');
   if (!ctx) return;
   if (chartRefs.has(canvasId)) chartRefs.get(canvasId).destroy();
@@ -384,6 +463,7 @@ function desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total
     legendEl.innerHTML = '';
     return;
   }
+  if (ctx.tagName !== 'CANVAS') { const novo = el('canvas', { id: canvasId }); ctx.replaceWith(novo); ctx = novo; }
 
   const surface = cssVar('--white') || '#ffffff';
 
@@ -397,16 +477,22 @@ function desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total
         legend: { display: false },
         tooltip: { callbacks: { label: (c) => `${c.label}: ${c.raw} ${unidade}${total ? ` (${((c.raw / total) * 100).toFixed(0)}%)` : ''}` } },
       },
+      ...(onClick ? {
+        onClick: (evt, elements) => { if (elements.length) onClick(elements[0].index); },
+        onHover: (evt, elements) => { evt.native.target.style.cursor = elements.length ? 'pointer' : 'default'; },
+      } : {}),
     },
   });
   chartRefs.set(canvasId, chart);
 
   legendEl.innerHTML = '';
   labels.forEach((label, i) => {
-    legendEl.appendChild(el('span', { class: 'chart-legend-item' }, [
+    const item = el('span', { class: 'chart-legend-item' + (onClick ? ' chart-legend-clicavel' : '') }, [
       el('span', { class: 'chart-legend-swatch', style: `background:${colors[i]}` }),
       `${label} (${values[i]}${total ? ` · ${((values[i] / total) * 100).toFixed(0)}%` : ''})`,
-    ]));
+    ]);
+    if (onClick) item.addEventListener('click', () => onClick(i));
+    legendEl.appendChild(item);
   });
 }
 
