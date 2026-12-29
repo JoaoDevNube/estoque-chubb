@@ -11,6 +11,8 @@
   --ok:#1E8449;
   --warn:#B8860B;
   --danger:#C0392B;
+  --navy-deep:#07052E;
+  --amber-scan:#F2A93D;
   --radius:10px;
   --shadow:0 2px 10px rgba(16,16,20,.08);
 
@@ -35,11 +37,37 @@ h1,h2,h3{margin:0 0 4px;font-weight:700}
 a{color:var(--navy)}
 
 /* ---------- login ---------- */
-.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--navy) 0%,var(--navy-dark) 55%,#07052E 100%)}
-.login-card{background:var(--white);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:40px 36px;width:380px;max-width:92vw}
-.login-brand{margin-bottom:28px;text-align:center}
+/* Split-screen: painel ilustrado (esquerda, só telas largas) + painel de
+   formulário (direita, branco, sempre visível). Abaixo de 860px a ilustração
+   some e o formulário ocupa a largura toda — mesma experiência de antes,
+   só que com a marca completa migrando pro card nesse caso (ver .login-brand
+   abaixo: escondida por padrão, reaparece junto com a ilustração sumindo). */
+.login-wrap{min-height:100vh;display:flex}
+
+.login-visual{
+  flex:1 1 56%;position:relative;overflow:hidden;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:28px;padding:48px;
+  background:linear-gradient(160deg,var(--navy) 0%,var(--navy-dark) 55%,var(--navy-deep) 100%);
+}
+.login-visual-brand{text-align:center;z-index:1}
+.login-visual-mark{display:block;font-size:30px;font-weight:800;letter-spacing:.07em;color:#fff}
+.login-visual-sub{display:block;font-size:13.5px;color:#AEB4F2;margin-top:4px}
+.login-scene{width:100%;max-width:440px;z-index:1}
+.login-visual-caption{max-width:300px;text-align:center;font-size:13px;line-height:1.5;color:#AEB4F2;z-index:1;margin:0}
+
+.scan-beam{animation:scanDown 3.6s ease-in-out infinite}
+@keyframes scanDown{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(300px)}
+}
+@media (prefers-reduced-motion:reduce){.scan-beam{animation:none;transform:translateY(130px)}}
+
+.login-panel{flex:1 1 44%;min-width:380px;display:flex;align-items:center;justify-content:center;background:var(--white);padding:32px}
+.login-card{width:380px;max-width:100%}
+.login-brand{display:none;margin-bottom:28px;text-align:center}
 .login-brand-mark{font-size:28px;font-weight:800;letter-spacing:.06em;color:var(--navy)}
 .login-brand-sub{font-size:13px;color:var(--text-muted);margin-top:4px}
+.login-brand-op{font-size:12px;color:var(--text-muted);margin-top:1px}
 #form-login{display:flex;flex-direction:column;gap:16px}
 #form-login label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--text-muted)}
 #form-login input{padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px}
@@ -49,6 +77,14 @@ a{color:var(--navy)}
 .btn-primary:disabled{opacity:.6;cursor:not-allowed}
 .login-error{color:var(--danger);font-size:13px;margin:0}
 .login-hint{font-size:12px;color:var(--text-muted);text-align:center;margin:4px 0 0}
+
+@media (max-width:859px){
+  .login-wrap{background:linear-gradient(160deg,var(--navy) 0%,var(--navy-dark) 55%,var(--navy-deep) 100%)}
+  .login-visual{display:none}
+  .login-panel{min-width:0;background:transparent}
+  .login-card{background:var(--white);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:40px 32px;width:380px}
+  .login-brand{display:block}
+}
 
 /* ---------- app shell (menu lateral) ---------- */
 .app-shell{display:flex;min-height:100vh}

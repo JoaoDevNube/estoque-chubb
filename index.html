@@ -13,23 +13,93 @@
 
 <!-- ===================== TELA DE LOGIN ===================== -->
 <div id="view-login" class="login-wrap">
-  <div class="login-card">
-    <div class="login-brand">
-      <div class="login-brand-mark">CHUBB</div>
-      <div class="login-brand-sub">Controle de Estoque · Operação TIVIT</div>
+
+  <!-- Painel ilustrado: só aparece em tela larga (ver media query) — cena
+       de caixas empilhadas sendo "escaneadas" por um feixe, remetendo
+       direto ao que a ferramenta faz (cruzar inventário contra as bases). -->
+  <div class="login-visual" aria-hidden="true">
+    <div class="login-visual-brand">
+      <span class="login-visual-mark">CHUBB</span>
+      <span class="login-visual-sub">Controle de Estoque</span>
     </div>
-    <form id="form-login" autocomplete="on">
-      <label>E-mail
-        <input type="email" id="login-email" required autocomplete="username">
-      </label>
-      <label>Senha
-        <input type="password" id="login-password" required autocomplete="current-password">
-      </label>
-      <button type="submit" class="btn-primary" id="login-submit">Entrar</button>
-      <p class="login-error" id="login-error" hidden></p>
-      <p class="login-hint">Acesso por convite. Fale com o administrador caso não tenha uma conta.</p>
-    </form>
+
+    <svg class="login-scene" viewBox="0 0 560 560" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="crateFace" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3B46C9"/>
+          <stop offset="1" stop-color="#262FA0"/>
+        </linearGradient>
+        <linearGradient id="crateFaceDark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2A33AE"/>
+          <stop offset="1" stop-color="#1A2080"/>
+        </linearGradient>
+        <linearGradient id="scanBeam" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#F2A93D" stop-opacity="0"/>
+          <stop offset=".5" stop-color="#F2A93D" stop-opacity=".9"/>
+          <stop offset="1" stop-color="#F2A93D" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#07052E" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#07052E" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- sombras no chão -->
+      <ellipse cx="115" cy="470" rx="105" ry="20" fill="url(#floorShadow)"/>
+      <ellipse cx="305" cy="478" rx="120" ry="22" fill="url(#floorShadow)"/>
+      <ellipse cx="480" cy="472" rx="80" ry="18" fill="url(#floorShadow)"/>
+
+      <!-- pilha esquerda (2 caixas) -->
+      <rect x="40" y="300" width="150" height="160" rx="6" fill="url(#crateFaceDark)"/>
+      <rect x="55" y="330" width="120" height="16" fill="#AEB4F2" opacity=".55"/>
+      <rect x="55" y="354" width="70" height="8" fill="#AEB4F2" opacity=".35"/>
+      <rect x="55" y="180" width="120" height="120" rx="6" fill="url(#crateFace)"/>
+      <rect x="68" y="206" width="94" height="14" fill="#AEB4F2" opacity=".6"/>
+      <rect x="68" y="228" width="50" height="7" fill="#AEB4F2" opacity=".4"/>
+      <circle cx="152" cy="270" r="7" fill="#F2A93D"/>
+
+      <!-- caixa central (maior, "em conferência") -->
+      <rect x="210" y="260" width="190" height="200" rx="8" fill="url(#crateFace)"/>
+      <rect x="232" y="296" width="146" height="20" fill="#AEB4F2" opacity=".6"/>
+      <rect x="232" y="326" width="90" height="9" fill="#AEB4F2" opacity=".4"/>
+      <rect x="232" y="344" width="60" height="9" fill="#AEB4F2" opacity=".3"/>
+      <circle cx="370" cy="290" r="9" fill="#F2A93D"/>
+
+      <!-- pilha direita (2 caixas menores) -->
+      <rect x="430" y="330" width="110" height="130" rx="6" fill="url(#crateFaceDark)"/>
+      <rect x="442" y="352" width="86" height="12" fill="#AEB4F2" opacity=".5"/>
+      <rect x="430" y="230" width="90" height="100" rx="6" fill="url(#crateFace)"/>
+      <rect x="440" y="250" width="70" height="11" fill="#AEB4F2" opacity=".6"/>
+      <circle cx="500" cy="270" r="6" fill="#F2A93D"/>
+
+      <!-- feixe de escaneamento (animado, ver CSS) -->
+      <rect class="scan-beam" x="0" y="150" width="560" height="14" fill="url(#scanBeam)"/>
+    </svg>
+
+    <p class="login-visual-caption">Cada ativo conferido contra as bases, a cada envio.</p>
   </div>
+
+  <div class="login-panel">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="login-brand-mark">CHUBB</div>
+        <div class="login-brand-sub">Controle de Estoque</div>
+        <div class="login-brand-op">Operação TIVIT</div>
+      </div>
+      <form id="form-login" autocomplete="on">
+        <label>E-mail
+          <input type="email" id="login-email" required autocomplete="username">
+        </label>
+        <label>Senha
+          <input type="password" id="login-password" required autocomplete="current-password">
+        </label>
+        <button type="submit" class="btn-primary" id="login-submit">Entrar</button>
+        <p class="login-error" id="login-error" hidden></p>
+        <p class="login-hint">Acesso por convite. Fale com o administrador caso não tenha uma conta.</p>
+      </form>
+    </div>
+  </div>
+
 </div>
 
 <!-- ===================== APP (pós-login) ===================== -->
