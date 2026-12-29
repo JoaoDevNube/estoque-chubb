@@ -64,12 +64,18 @@
           </svg>
           <span>Desvios</span>
         </button>
+        <!-- Módulos manuais: escondido por pedido — ferramenta deve evoluir
+             essa página pra virar cadastro nativo do inventário (ver
+             js/main.js, chamada de initManual comentada). Botão + aba
+             continuam aqui comentados pra reaproveitar quando chegar a hora. -->
+        <!--
         <button data-tab="manual" data-title="Módulos manuais" class="tab-btn">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M8 11h8"/><path d="M8 15h8"/><path d="M8 19h5"/>
           </svg>
           <span>Módulos manuais</span>
         </button>
+        -->
         <button data-tab="sugestoes" data-title="Melhorias e sugestões" class="tab-btn">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.4 1 1.2 1 2.3v.5h6v-.5c0-1.1.4-1.9 1-2.3A7 7 0 0 0 12 2z"/>
@@ -110,10 +116,11 @@
           <div id="desvios-root"></div>
         </section>
 
-        <!-- ---------- MÓDULOS MANUAIS ---------- -->
+        <!-- ---------- MÓDULOS MANUAIS (escondido, ver comentário na nav) ----------
         <section id="tab-manual" class="tab-panel">
           <div id="manual-root"></div>
         </section>
+        -->
 
         <!-- ---------- SUGESTÕES ---------- -->
         <section id="tab-sugestoes" class="tab-panel">

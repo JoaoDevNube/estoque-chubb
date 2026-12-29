@@ -60,7 +60,10 @@ function showApp(session) {
     initDashboard(session);
     initUpload(session);
     initDesvios(session);
-    initManual(session);
+    // Módulos manuais: aba escondida por pedido (vai virar cadastro nativo
+    // do inventário mais pra frente) — #manual-root não existe mais no HTML,
+    // então NÃO chama initManual (ele faria root.innerHTML quebrar em null).
+    // initManual(session);
     initSugestoes(session);
     atualizarUltimaAtualizacao();
     document.addEventListener('dados-atualizados', atualizarUltimaAtualizacao);
