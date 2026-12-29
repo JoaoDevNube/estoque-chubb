@@ -66,7 +66,14 @@ const SCHEMAS = {
       data_compra: { aliases: ['datacompra'], date: true },
       alerta_auditoria: ['alertaauditoria'],
     },
-    required: ['serial'],
+    // Linha entra se tiver serial OU patrimônio (.some() = "qualquer um dos
+    // dois") — antes exigia só serial, e isso descartava silenciosamente
+    // qualquer ativo com Serial em branco na planilha (célula vazia, mesmo
+    // mostrando "-" na tela por formatação), ainda que o Ativo/patrimônio
+    // estivesse preenchido. Achado em 29/12/2026: ativo 3302 sumia da
+    // Consulta de Ativo e do dashboard por causa disso, apesar de existir
+    // de verdade na aba Base Ativos Notebooks.
+    required: ['serial', 'patrimonio'],
   },
   novos_usuarios: {
     fields: {
