@@ -88,17 +88,66 @@ async function atualizarUltimaAtualizacao() {
   })());
 }
 
-// Tooltip (.has-tip) sempre nasce "pra cima" no CSS; card perto do topo da
-// página (ex.: primeira linha do dashboard) não tem espaço acima e o balão
-// fica cortado pelo navegador. Decide na hora do hover se cabe em cima —
-// senão troca pra baixo (classe .tip-below, ver css/style.css).
+// Tooltip (.has-tip): um balão só, reaproveitado, preso direto no <body> e
+// position:fixed — ver comentário em css/style.css sobre por que o balão
+// "por card" (::after) ficava escondido atrás do card vizinho.
+let tooltipEl = null;
+function getTooltipEl() {
+  if (!tooltipEl) {
+    tooltipEl = document.createElement('div');
+    tooltipEl.className = 'global-tooltip';
+    tooltipEl.setAttribute('role', 'tooltip');
+    document.body.appendChild(tooltipEl);
+  }
+  return tooltipEl;
+}
+
+function posicionarTooltip(target) {
+  const texto = target.getAttribute('data-tip');
+  if (!texto) return;
+  const tip = getTooltipEl();
+  tip.textContent = texto;
+  tip.classList.remove('tip-above', 'tip-below');
+  tip.classList.add('show');
+
+  const margem = 10;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const rectAlvo = target.getBoundingClientRect();
+  const rectTip = tip.getBoundingClientRect(); // já com texto certo, mesmo invisível
+
+  const espacoAcima = rectAlvo.top;
+  const espacoAbaixo = vh - rectAlvo.bottom;
+  const mostrarAbaixo = espacoAcima < rectTip.height + margem + 8 && espacoAbaixo > espacoAcima;
+  tip.classList.add(mostrarAbaixo ? 'tip-below' : 'tip-above');
+
+  let top = mostrarAbaixo ? rectAlvo.bottom + margem : rectAlvo.top - rectTip.height - margem;
+  top = Math.max(8, Math.min(top, vh - rectTip.height - 8));
+
+  const centroX = rectAlvo.left + rectAlvo.width / 2;
+  let left = centroX - rectTip.width / 2;
+  left = Math.max(8, Math.min(left, vw - rectTip.width - 8));
+
+  tip.style.setProperty('--arrow-left', Math.max(14, Math.min(centroX - left, rectTip.width - 14)) + 'px');
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+
+function esconderTooltip() {
+  if (tooltipEl) tooltipEl.classList.remove('show');
+}
+
 function wireTooltips() {
   document.addEventListener('mouseover', (e) => {
     const el = e.target.closest('.has-tip');
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    el.classList.toggle('tip-below', rect.top < 170);
+    if (!el || el.contains(e.relatedTarget)) return;
+    posicionarTooltip(el);
   });
+  document.addEventListener('mouseout', (e) => {
+    const el = e.target.closest('.has-tip');
+    if (!el || el.contains(e.relatedTarget)) return;
+    esconderTooltip();
+  });
+  window.addEventListener('scroll', esconderTooltip, true);
 }
 wireTooltips();
 
