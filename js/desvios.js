@@ -106,7 +106,9 @@ async function render() {
     tbody.appendChild(el('tr', {}, [
       el('td', {}, [fmtDate(d.data_identificacao)]),
       el('td', {}, [d.categoria]),
-      el('td', {}, [TIPO_LABEL[d.tipo_desvio] || d.tipo_desvio, d.reincidente ? el('span', { class: 'pill pill-aberto', style: 'margin-left:6px' }, ['reincidente']) : null]),
+      // Selo de "reincidente" escondido por pedido (29/12/2026) — cálculo de
+      // reincidência tá desligado em js/crosscheck.js (ver comentário lá).
+      el('td', {}, [TIPO_LABEL[d.tipo_desvio] || d.tipo_desvio]),
       el('td', {}, [d.serial || '—']),
       el('td', { style: 'max-width:360px;white-space:normal' }, [d.descricao]),
       el('td', {}, [el('span', { class: 'pill pill-' + d.status }, [STATUS_LABEL[d.status] || d.status])]),

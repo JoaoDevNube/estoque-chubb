@@ -120,16 +120,22 @@ export async function runCrossCheck() {
     });
   });
 
-  // --- grava, evitando duplicar desvio já aberto; marca reincidência ---
+  // --- grava, evitando duplicar desvio já aberto ---
+  // Reincidência DESLIGADA por pedido (29/12/2026): cada envio de base
+  // SUBSTITUI a anterior (não é upload incremental pra acompanhar o mesmo
+  // ativo ao longo de várias rodadas) — então "já regularizou essa chave
+  // alguma vez" não indica reincidência de verdade, só que o cruzamento
+  // rodou mais de uma vez em cima de bases parecidas (ex.: reupload de
+  // teste). Campo `reincidente`/`desvio_origem_id` seguem na tabela; só
+  // não calculamos mais — reativar aqui (+ repassar nos filtros/UI que
+  // escondem por enquanto) quando a reincidência passar a ter uma janela
+  // de tempo definida de verdade.
   const existentes = await selectAll((from, to) => supa
     .from('desvios').select('id, serial, tipo_desvio, status').order('created_at', { ascending: false }).range(from, to));
 
   const abertosKey = new Set();
-  const regularizadosPorChave = new Map();
   (existentes || []).forEach(d => {
-    const key = (d.serial || '') + '::' + d.tipo_desvio;
-    if (d.status !== 'regularizado') abertosKey.add(key);
-    else if (!regularizadosPorChave.has(key)) regularizadosPorChave.set(key, d.id);
+    if (d.status !== 'regularizado') abertosKey.add((d.serial || '') + '::' + d.tipo_desvio);
   });
 
   const paraInserir = [];
@@ -137,12 +143,11 @@ export async function runCrossCheck() {
   candidatos.forEach(c => {
     const key = (c.serial || '') + '::' + c.tipo_desvio;
     if (abertosKey.has(key)) { ignorados++; return; }
-    const origemId = regularizadosPorChave.get(key);
     paraInserir.push({
       ...c,
       origem_upload_id: upInv.id,
-      reincidente: !!origemId,
-      desvio_origem_id: origemId || null,
+      reincidente: false,
+      desvio_origem_id: null,
     });
     abertosKey.add(key); // evita duplicar dentro do próprio lote de candidatos
   });
