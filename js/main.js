@@ -42,6 +42,7 @@ async function tentarAutoLoginDev() {
 const viewLogin = document.getElementById('view-login');
 const viewApp = document.getElementById('view-app');
 const userEmailEl = document.getElementById('user-email');
+const userAvatarEl = document.getElementById('user-avatar');
 
 let modulesWired = false;
 
@@ -49,6 +50,7 @@ function showApp(session) {
   viewLogin.hidden = true;
   viewApp.hidden = false;
   userEmailEl.textContent = session.user.email;
+  userAvatarEl.textContent = (session.user.email || '?').charAt(0).toUpperCase();
 
   if (!modulesWired) {
     wireTabs();
@@ -68,6 +70,7 @@ function showLogin() {
 
 function wireTabs() {
   const tabs = document.getElementById('app-tabs');
+  const pageTitle = document.getElementById('page-title');
   tabs.addEventListener('click', (e) => {
     const btn = e.target.closest('.tab-btn');
     if (!btn) return;
@@ -75,6 +78,7 @@ function wireTabs() {
 
     tabs.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + key));
+    if (pageTitle) pageTitle.textContent = btn.dataset.title || btn.textContent.trim();
   });
 }
 
