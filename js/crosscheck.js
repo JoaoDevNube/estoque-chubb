@@ -25,6 +25,11 @@ async function itensDoUpload(tabela, uploadId) {
  * desvios encontrados na tabela `desvios`, evitando duplicar um desvio já
  * aberto para o mesmo serial + tipo. Se um desvio igual já tinha sido
  * regularizado antes, a nova ocorrência é marcada como reincidente.
+ *
+ * Regra de negócio pra Desligamento: um ativo que some do inventário
+ * consolidado quando o colaborador é desligado é o comportamento ESPERADO
+ * (voltou pro estoque) — não gera desvio. O desvio é o contrário: o ativo
+ * AINDA aparecer no inventário vinculado a um colaborador já desligado.
  */
 export async function runCrossCheck() {
   const [upInv, upNovos, upDesl] = await Promise.all([
@@ -62,10 +67,13 @@ export async function runCrossCheck() {
     }
   });
 
-  // --- serial órfão (aparece em novos_usuarios/desligamento mas não no inventário) ---
+  // --- serial órfão (aparece em Novos Usuários mas não existe no inventário) ---
+  // Desligamento NÃO entra aqui: se o ativo de um colaborador desligado some do
+  // inventário consolidado, isso é o esperado (voltou pro estoque) — não é desvio.
+  // O desvio real do desligado é o oposto (ele AINDA aparecer no inventário) e
+  // é tratado no bloco abaixo (status_divergente / posse_de_desligado).
   const origemSerials = new Map(); // serial -> {origem, nome}
   novosItens.forEach(it => { if (it.serial) origemSerials.set(it.serial.trim().toUpperCase(), { origem: 'Novos Usuários', nome: it.colaborador }); });
-  deslItens.forEach(it => { if (it.serial) origemSerials.set(it.serial.trim().toUpperCase(), { origem: 'Desligamento', nome: it.colaborador }); });
   origemSerials.forEach((info, serial) => {
     if (!invBySerial.has(serial)) {
       candidatos.push({
@@ -91,7 +99,7 @@ export async function runCrossCheck() {
       }));
       if (found.length) invItems = found;
     }
-    if (!invItems || !invItems.length) return; // sem como cruzar (já coberto por "órfão" se tinha serial)
+    if (!invItems || !invItems.length) return; // ativo não está mais no inventário — ok pra um desligado, não é desvio
 
     invItems.forEach(invItem => {
       const invStatus = norm(invItem.status);
