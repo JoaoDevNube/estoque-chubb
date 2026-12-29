@@ -87,9 +87,13 @@ async function render() {
 
     root.innerHTML = '';
     root.appendChild(buildInventarioBlock(invItens, desvios));
-    root.appendChild(buildDesviosBlock(desvios));
-    root.appendChild(buildGovernancaBlock(desvios));
-    root.appendChild(buildManuaisBlock(emprestimos, checklist, cronograma));
+    // Itens 2, 3 e 4 (Movimentações/empréstimos/armazenamento, Desvios e
+    // regularização, Qualidade das justificativas e governança) tirados da
+    // tela por pedido — por hora. Funções continuam existindo, só não são
+    // chamadas; é só descomentar essas 3 linhas pra voltar.
+    // root.appendChild(buildDesviosBlock(desvios));
+    // root.appendChild(buildGovernancaBlock(desvios));
+    // root.appendChild(buildManuaisBlock(emprestimos, checklist, cronograma));
     root.appendChild(buildComplementaresBlock(garantiaItens, furtoItens, cabosItens));
   } catch (e) {
     console.error(e);
