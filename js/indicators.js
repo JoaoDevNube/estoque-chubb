@@ -181,32 +181,32 @@ function buildInventarioBlock(invItens, desvios) {
 // "Sem alerta" (bucket cinza/neutro, fora da paleta categórica — é um
 // status, não uma identidade, então não disputa cor com os outros alertas).
 function buildAlertasAuditoriaBlock(invItens, total) {
+  // --- Observações ---
+  const porObs = contarPorChave(invItens, 'observacoes');
+  const chavesObs = chavesPorValorDesc(porObs);
+  const coresObs = coresParaChavesPorFrequencia(porObs);
+
+  // --- Alerta_Auditoria ---
   const porAlerta = {};
   invItens.forEach(i => {
     const v = (i.alerta_auditoria || '').toString().trim() || 'Sem alerta';
     porAlerta[v] = (porAlerta[v] || 0) + 1;
   });
-  const comAlerta = total - (porAlerta['Sem alerta'] || 0);
-  const alertaPct = total ? (comAlerta / total) * 100 : null;
-
-  const chaves = chavesPorValorDesc(porAlerta);
-  const coresReais = coresParaChavesAbertas(chaves.filter(c => c !== 'Sem alerta'));
-  const corSemAlerta = cssVar('--chart-axis');
-  const cores = chaves.map(c => c === 'Sem alerta' ? corSemAlerta : coresReais.get(c));
+  const chavesAlerta = chavesPorValorDesc(porAlerta);
+  const coresAlerta = coresParaChavesPorFrequencia(porAlerta);
 
   const wrap = el('div', {});
   wrap.appendChild(el('div', { class: 'section-title' }, [
     el('h3', {}, ['Alertas de auditoria']),
-    el('span', { class: 'hint' }, ['Coluna Alerta_Auditoria do Inventário']),
+    el('span', { class: 'hint' }, ['Colunas Observações e Alerta_Auditoria do Inventário']),
   ]));
   const grid = el('div', { class: 'grid grid-2' });
-  grid.appendChild(kpiCard('Itens com alerta de auditoria',
-    total ? fmtPct(alertaPct) : '—', comAlerta > 0 ? 'warn' : 'ok',
-    total ? `${comAlerta} de ${total}` : '', '',
-    'Base: Inventário (aba Consolidado_Estoque_Real), campo Alerta_Auditoria.\nConta como "com alerta" qualquer linha em que esse campo veio preenchido na planilha — vazio conta como "Sem alerta".\nPercentual = itens com alerta dividido pelo total do inventário.'));
-  grid.appendChild(donutCard('chart-alerta-auditoria', chaves, chaves.map(c => porAlerta[c]), cores,
+  grid.appendChild(chartCard('chart-inv-observacoes', chavesObs, chavesObs.map(c => porObs[c]), chavesObs.map(c => coresObs.get(c)),
+    { unidade: 'item(ns)', total,
+      tooltip: 'Base: Inventário (aba Consolidado_Estoque_Real), campo Observações.\nConta quantos itens têm cada texto exato nesse campo, como veio na planilha; vazio vira "Não informado".' }));
+  grid.appendChild(donutCard('chart-alerta-auditoria', chavesAlerta, chavesAlerta.map(c => porAlerta[c]), chavesAlerta.map(c => coresAlerta.get(c)),
     { unidade: 'item(ns)', total, centro: 'Itens',
-      tooltip: 'Base: Inventário (aba Consolidado_Estoque_Real), campo Alerta_Auditoria.\nAgrupa pelo texto exato desse campo, como veio na planilha; linha vazia vira "Sem alerta".' }));
+      tooltip: 'Base: Inventário (aba Consolidado_Estoque_Real), campo Alerta_Auditoria.\nAgrupa pelo texto exato desse campo, como veio na planilha; linha vazia vira "Sem alerta".\nCor por categoria segue o volume (quem tem mais itens pega cor própria) — categorias raras dividem o cinza, senão a rosca inteira ficava cinza quando tem mais de 8 textos diferentes.' }));
   wrap.appendChild(grid);
   return wrap;
 }
@@ -550,6 +550,23 @@ function coresParaChavesAbertas(chaves) {
   const ordenadas = [...chaves].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const mapa = new Map();
   ordenadas.forEach((chave, i) => mapa.set(chave, cssVar(i < slots.length ? slots[i] : '--chart-axis')));
+  return mapa;
+}
+
+// Mesma ideia, mas dá o slot de cor pras categorias com MAIS ocorrências,
+// não pra quem vem primeiro em ordem alfabética. Em campo de texto livre com
+// muita cardinalidade (Observações, Alerta_Auditoria), a ordem alfabética
+// podia jogar as categorias GRANDES (ex.: "OK", 90%+ dos itens) pro slot 9+
+// (cinza) só porque o texto delas vem depois de um monte de categoria rara
+// — rosca/barra ficava toda cinza, escondendo exatamente o que mais pesa.
+// Aqui quem domina o volume sempre pega cor de verdade; a cauda longa
+// (fatias quase invisíveis de qualquer jeito) que compartilha o cinza.
+function coresParaChavesPorFrequencia(mapaContagem) {
+  const slots = ['--cat-1', '--cat-2', '--cat-3', '--cat-4', '--cat-5', '--cat-6', '--cat-7', '--cat-8'];
+  const porFrequencia = Object.keys(mapaContagem)
+    .sort((a, b) => mapaContagem[b] - mapaContagem[a] || a.localeCompare(b, 'pt-BR'));
+  const mapa = new Map();
+  porFrequencia.forEach((chave, i) => mapa.set(chave, cssVar(i < slots.length ? slots[i] : '--chart-axis')));
   return mapa;
 }
 
