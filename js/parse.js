@@ -177,6 +177,12 @@ function mapRow(rawRow, headerMap, schema) {
   return out;
 }
 
+// Pra "inventario", a aba de referência é sempre Consolidado_Estoque_Real
+// (decisão explícita — é a aba já pré-calculada que o cruzamento usa pra
+// bater contra Novos Usuários/Desligamento). Se o arquivo não tiver essa
+// aba, cai pro auto-detect por score como fallback, avisando o usuário.
+const ABA_FIXA_POR_TIPO = { inventario: 'consolidadoestoquereal' };
+
 /**
  * Lê um arquivo (File) e devolve { rows, sheetName, totalSheets } pro tipo de base pedido.
  * Lança erro com mensagem amigável se não achar nenhuma aba compatível.
@@ -188,9 +194,14 @@ export async function parseBaseFile(file, tipo) {
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: 'array', cellDates: true });
 
+  const nomeAbaFixa = ABA_FIXA_POR_TIPO[tipo];
+  const sheetNameFixa = nomeAbaFixa ? wb.SheetNames.find(n => normalizeHeader(n) === nomeAbaFixa) : null;
+  const usandoAbaFixa = !!sheetNameFixa;
+  const abasParaTestar = usandoAbaFixa ? [sheetNameFixa] : wb.SheetNames;
+
   let best = null; // { sheetName, score, aoa }
   const candidatos = []; // todas as abas que bateram score>=2, pra avisar se houver ambiguidade
-  for (const sheetName of wb.SheetNames) {
+  for (const sheetName of abasParaTestar) {
     const ws = wb.Sheets[sheetName];
     const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
     // acha a primeira linha não-vazia como cabeçalho (ignora linhas de título soltas)
@@ -210,6 +221,11 @@ export async function parseBaseFile(file, tipo) {
   }
 
   if (!best) {
+    if (usandoAbaFixa) {
+      throw new Error(
+        `A aba "${sheetNameFixa}" existe em ${file.name}, mas não bate com as colunas esperadas da base "${tipo}". Confira o cabeçalho dela.`
+      );
+    }
     throw new Error(
       `Não encontrei nenhuma aba parecida com a base "${tipo}" em ${file.name}. ` +
       `Confira se o arquivo tem as colunas esperadas (ex.: Serial, Status, Responsável...).`
@@ -230,12 +246,21 @@ export async function parseBaseFile(file, tipo) {
     rows.push(mapped);
   }
 
-  // Se mais de uma aba parecia compatível, avisa — pode ter escolhido a
-  // errada quando o arquivo ainda tem abas antigas/calculadas junto da base crua.
-  const outrasCandidatas = candidatos.filter(c => c.sheetName !== best.sheetName);
-  const ambiguidade = outrasCandidatas.length
-    ? `Também encontrei dados parecidos na(s) aba(s) ${outrasCandidatas.map(c => `"${c.sheetName}" (score ${c.score})`).join(', ')}, mas usei "${best.sheetName}" (score ${best.score}, a que bateu mais colunas). Confira se é a aba certa — se tiver mais de uma aba com a mesma base, o ideal é mandar só a aba definitiva.`
-    : null;
+  let ambiguidade = null;
+  if (nomeAbaFixa && !usandoAbaFixa) {
+    // Base com aba de referência fixa, mas o arquivo não tem essa aba —
+    // caiu no auto-detect por score como fallback. Avisa, porque pode ter
+    // pego uma aba diferente da que o cruzamento espera.
+    ambiguidade = `Não encontrei a aba "Consolidado_Estoque_Real" em ${file.name}; usei auto-detecção e peguei "${best.sheetName}" (score ${best.score}). Confira se é a aba certa — o ideal é o arquivo ter a aba "Consolidado_Estoque_Real".`;
+  } else if (!usandoAbaFixa) {
+    // Se mais de uma aba parecia compatível, avisa — pode ter escolhido a
+    // errada quando o arquivo ainda tem abas antigas/calculadas junto da base crua.
+    const outrasCandidatas = candidatos.filter(c => c.sheetName !== best.sheetName);
+    ambiguidade = outrasCandidatas.length
+      ? `Também encontrei dados parecidos na(s) aba(s) ${outrasCandidatas.map(c => `"${c.sheetName}" (score ${c.score})`).join(', ')}, mas usei "${best.sheetName}" (score ${best.score}, a que bateu mais colunas). Confira se é a aba certa — se tiver mais de uma aba com a mesma base, o ideal é mandar só a aba definitiva.`
+      : null;
+  }
+  // Quando usandoAbaFixa é true, a escolha foi deliberada por nome — não é ambiguidade.
 
   return { rows, sheetName: best.sheetName, totalSheets: wb.SheetNames.length, ambiguidade };
 }
