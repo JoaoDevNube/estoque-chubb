@@ -4,6 +4,7 @@ import { initUpload } from './upload.js';
 import { initDesvios } from './desvios.js';
 import { initDashboard } from './indicators.js';
 import { initManual } from './manual.js';
+import { fmtDateTime } from './ui.js';
 
 // Modo dev: se js/dev-config.local.js existir (nunca commitado — está no
 // .gitignore), loga automaticamente com ele e pula a tela de login. Em
@@ -59,6 +60,8 @@ function showApp(session) {
     initUpload(session);
     initDesvios(session);
     initManual(session);
+    atualizarUltimaAtualizacao();
+    document.addEventListener('dados-atualizados', atualizarUltimaAtualizacao);
     modulesWired = true;
   }
 }
@@ -66,6 +69,21 @@ function showApp(session) {
 function showLogin() {
   viewApp.hidden = true;
   viewLogin.hidden = false;
+}
+
+// Topo direito: data/hora do envio de base mais recente (qualquer tipo —
+// Inventário, Novos Usuários, Desligamento ou as abas complementares).
+async function atualizarUltimaAtualizacao() {
+  const elUltima = document.getElementById('ultima-atualizacao');
+  if (!elUltima) return;
+  const { data, error } = await supa.from('uploads').select('created_at').order('created_at', { ascending: false }).limit(1);
+  if (error || !data || !data.length) { elUltima.textContent = ''; return; }
+  elUltima.innerHTML = '';
+  elUltima.append('Última atualização de bases: ', (() => {
+    const strong = document.createElement('strong');
+    strong.textContent = fmtDateTime(data[0].created_at);
+    return strong;
+  })());
 }
 
 function wireTabs() {
