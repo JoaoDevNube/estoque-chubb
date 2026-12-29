@@ -87,10 +87,13 @@ async function render() {
 
     root.innerHTML = '';
     root.appendChild(buildInventarioBlock(invItens, desvios));
-    // Itens 2, 3 e 4 (Movimentações/empréstimos/armazenamento, Desvios e
-    // regularização, Qualidade das justificativas e governança) tirados da
-    // tela por pedido — por hora. Funções continuam existindo, só não são
-    // chamadas; é só descomentar essas 3 linhas pra voltar.
+    root.appendChild(buildDesviosPorCategoriaBlock(desvios));
+    // KPIs de "Desvios e regularização" (Regularização/Pendências
+    // vencidas/Tempo médio/Reincidência), Movimentações/empréstimos/
+    // armazenamento, e Qualidade das justificativas e governança seguem
+    // fora da tela por pedido — por hora. Funções continuam existindo, só
+    // não são chamadas; é só descomentar essas 3 linhas pra voltar (e
+    // renumerar os h2 de novo).
     // root.appendChild(buildDesviosBlock(desvios));
     // root.appendChild(buildGovernancaBlock(desvios));
     // root.appendChild(buildManuaisBlock(emprestimos, checklist, cronograma));
@@ -267,6 +270,26 @@ function buildPerfilDoParque(invItens) {
   return wrap;
 }
 
+// Só o gráfico de "Desvios por categoria" (os KPIs de regularização ficam
+// em buildDesviosBlock, hoje fora da tela — esse aqui fica sozinho na tela
+// porque o foco pedido é mostrar o que ainda está pendente de ajuste).
+function buildDesviosPorCategoriaBlock(desvios) {
+  const abertos = desvios.filter(d => d.status !== 'regularizado');
+  const porCategoria = {};
+  abertos.forEach(d => { porCategoria[d.categoria] = (porCategoria[d.categoria] || 0) + 1; });
+  const totalPendentes = abertos.length;
+
+  const wrap = el('div', {});
+  wrap.appendChild(el('div', { class: 'section-title' }, [
+    el('h2', {}, ['2. Desvios por categoria']),
+    el('span', { class: 'hint' }, [totalPendentes ? `${totalPendentes} pendente(s) de ajuste` : 'Nenhum pendente']),
+  ]));
+  const cats = Object.keys(porCategoria);
+  wrap.appendChild(donutCard('chart-categorias', cats.map(c => CATEGORY_LABEL[c] || c), cats.map(c => porCategoria[c]), cats.map(corDaCategoria), { unidade: 'desvio(s)', total: totalPendentes, centro: 'Pendentes',
+    tooltip: 'Base: tabela de Desvios, campo Categoria.\nConta só os desvios AINDA PENDENTES (status diferente de regularizado) em cada categoria — os já regularizados ficam de fora.' }));
+  return wrap;
+}
+
 function buildDesviosBlock(desvios) {
   const total = desvios.length;
   const regularizados = desvios.filter(d => d.status === 'regularizado').length;
@@ -283,14 +306,8 @@ function buildDesviosBlock(desvios) {
     .map(d => diasUteis(d.data_identificacao, d.data_regularizacao));
   const tempoMedio = tempos.length ? tempos.reduce((a, b) => a + b, 0) / tempos.length : null;
 
-  // Só os pendentes (ainda não regularizados) — o foco do gráfico é mostrar
-  // o que falta ajustar, não o histórico completo já resolvido.
-  const porCategoria = {};
-  abertos.forEach(d => { porCategoria[d.categoria] = (porCategoria[d.categoria] || 0) + 1; });
-  const totalPendentes = abertos.length;
-
   const wrap = el('div', {});
-  wrap.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['3. Desvios e regularização'])]));
+  wrap.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['Desvios e regularização'])]));
   const grid = el('div', { class: 'grid grid-4' });
   grid.appendChild(kpiCard('Regularização', total ? fmtPct(regularizacaoPct) : '—', tier(regularizacaoPct ?? 0, 90, 80),
     `${regularizados} de ${total} identificados`, 'Meta ≥90% · alerta <80%',
@@ -306,14 +323,6 @@ function buildDesviosBlock(desvios) {
     `${reincidentes} de ${total}`, 'Meta ≤5% · alerta >10%',
     'Base: tabela de Desvios, campo reincidente.\nUm desvio é reincidente quando o mesmo serial e tipo de problema já tinha sido regularizado antes e voltou a acontecer.\nPercentual = reincidentes dividido pelo total de desvios.'));
   wrap.appendChild(grid);
-
-  wrap.appendChild(el('div', { class: 'section-title' }, [
-    el('h2', {}, ['Desvios por categoria']),
-    el('span', { class: 'hint' }, [totalPendentes ? `${totalPendentes} pendente(s) de ajuste` : 'Nenhum pendente']),
-  ]));
-  const cats = Object.keys(porCategoria);
-  wrap.appendChild(donutCard('chart-categorias', cats.map(c => CATEGORY_LABEL[c] || c), cats.map(c => porCategoria[c]), cats.map(corDaCategoria), { unidade: 'desvio(s)', total: totalPendentes, centro: 'Pendentes',
-    tooltip: 'Base: tabela de Desvios, campo Categoria.\nConta só os desvios AINDA PENDENTES (status diferente de regularizado) em cada categoria — os já regularizados ficam de fora; o percentual de regularizados tem seu próprio indicador no card "Regularização" acima.' }));
   return wrap;
 }
 
@@ -611,7 +620,7 @@ function chavesPorValorDesc(mapaContagem) {
 function buildComplementaresBlock(garantiaItens, furtoItens, cabosItens) {
   const wrap = el('div', {});
   wrap.appendChild(el('div', { class: 'section-title' }, [
-    el('h2', {}, ['5. Garantia, furto e cabos']),
+    el('h2', {}, ['3. Garantia, furto e cabos']),
     el('span', { class: 'hint' }, ['Bases complementares do inventário']),
   ]));
 

@@ -4,6 +4,7 @@ import { initUpload } from './upload.js';
 import { initDesvios } from './desvios.js';
 import { initDashboard } from './indicators.js';
 import { initManual } from './manual.js';
+import { initSugestoes } from './sugestoes.js';
 import { fmtDateTime } from './ui.js';
 
 // Modo dev: se js/dev-config.local.js existir (nunca commitado — está no
@@ -60,6 +61,7 @@ function showApp(session) {
     initUpload(session);
     initDesvios(session);
     initManual(session);
+    initSugestoes(session);
     atualizarUltimaAtualizacao();
     document.addEventListener('dados-atualizados', atualizarUltimaAtualizacao);
     modulesWired = true;

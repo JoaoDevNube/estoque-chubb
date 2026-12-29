@@ -180,6 +180,9 @@ tr:hover td{background:var(--bg-soft)}
 .pill-em_tratativa{background:#FEF5E0;color:var(--warn)}
 .pill-aguardando_chubb{background:#E8EAF6;color:var(--navy)}
 .pill-regularizado{background:#E9F7EF;color:var(--ok)}
+.pill-em_andamento{background:#FEF5E0;color:var(--warn)}
+.pill-resolvido{background:#E9F7EF;color:var(--ok)}
+.pill-recusado{background:#F2F2F2;color:var(--text-muted)}
 
 .btn{border:1px solid var(--border);background:#fff;padding:7px 13px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--text)}
 .btn:hover{background:var(--bg-soft)}
