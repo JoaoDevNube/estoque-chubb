@@ -177,6 +177,9 @@ a{color:var(--navy)}
 .filtro-item select{padding:7px 9px;border:1px solid var(--border);border-radius:7px;font-size:13px;font-weight:400;color:var(--text);text-transform:none;letter-spacing:normal;min-width:150px}
 .grid-filtros .btn{margin-bottom:1px}
 
+/* ---------- toggle de granularidade (linha do tempo de desvios) ---------- */
+.toggle-group{display:flex;gap:6px;margin-bottom:10px}
+
 .section-title{display:flex;align-items:center;justify-content:space-between;margin:22px 0 10px}
 .section-title h2{font-size:15.5px}
 #dash-root > div:first-child > .section-title:first-child{margin-top:0}

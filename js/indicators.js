@@ -95,6 +95,7 @@ async function render() {
     invBlockContainer.appendChild(buildInventarioBlock(invItens, desvios));
     root.appendChild(invBlockContainer);
     root.appendChild(buildDesviosPorCategoriaBlock(desvios));
+    root.appendChild(buildTendenciaDesviosBlock(desvios));
     // KPIs de "Desvios e regularização" (Regularização/Pendências
     // vencidas/Tempo médio/Reincidência), Movimentações/empréstimos/
     // armazenamento, e Qualidade das justificativas e governança seguem
@@ -392,6 +393,142 @@ function buildDesviosPorCategoriaBlock(desvios) {
   wrap.appendChild(donutCard('chart-categorias', cats.map(c => CATEGORY_LABEL[c] || c), cats.map(c => porCategoria[c]), cats.map(corDaCategoria), { unidade: 'desvio(s)', total: totalPendentes, centro: 'Pendentes',
     tooltip: 'Compara o Inventário com as bases de Novos Usuários e Desligamento.\nDesvio: ativo com status, patrimônio ou posse divergente entre essas bases, ainda não corrigido.\nMostra só os desvios PENDENTES por categoria — os já corrigidos (regularizados) ficam de fora.' }));
   return wrap;
+}
+
+// --- Linha do tempo: saldo de desvios em aberto, dia/semana/mês ---
+// Usa created_at (abertura) e data_regularizacao (fechamento), que já
+// existem na tabela desde sempre — nenhuma base nova precisa ser salva:
+// upload nunca apaga linha antiga (confirmado: zero DELETE no código),
+// então o histórico bruto de cada envio já está no banco. Só faltava essa
+// visão agregada no tempo, que é o que essa função monta.
+const GRANULARIDADE_LABEL = { dia: 'Diário', semana: 'Semanal', mes: 'Mensal' };
+
+function fmtDiaCurto(iso) {
+  const [, m, d] = iso.split('-');
+  return `${d}/${m}`;
+}
+function fmtMesCurto(iso) {
+  const [ano, mes] = iso.split('-');
+  const nomes = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  return `${nomes[Number(mes) - 1]}/${ano.slice(2)}`;
+}
+
+function calcularSerieSaldoAberto(desvios, granularidade) {
+  const eventos = [];
+  desvios.forEach(d => {
+    if (d.created_at) eventos.push({ data: String(d.created_at).slice(0, 10), delta: 1 });
+    if (d.data_regularizacao) eventos.push({ data: String(d.data_regularizacao).slice(0, 10), delta: -1 });
+  });
+  if (!eventos.length) return { labels: [], valores: [] };
+  eventos.sort((a, b) => a.data.localeCompare(b.data));
+
+  // Saldo acumulado por dia — dias sem evento repetem o último saldo
+  // conhecido (saldo só muda quando um desvio abre ou é regularizado).
+  const saldoNoDia = new Map();
+  let saldoCorrido = 0;
+  eventos.forEach(e => { saldoCorrido += e.delta; saldoNoDia.set(e.data, saldoCorrido); });
+
+  const primeiroDia = new Date(eventos[0].data + 'T00:00:00');
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const serieDiaria = [];
+  let saldoAtual = 0;
+  for (let d = new Date(primeiroDia); d <= hoje; d.setDate(d.getDate() + 1)) {
+    const iso = d.toISOString().slice(0, 10);
+    if (saldoNoDia.has(iso)) saldoAtual = saldoNoDia.get(iso);
+    serieDiaria.push({ data: iso, saldo: saldoAtual });
+  }
+
+  if (granularidade === 'dia') {
+    return { labels: serieDiaria.map(x => fmtDiaCurto(x.data)), valores: serieDiaria.map(x => x.saldo) };
+  }
+
+  // Semana/mês: saldo no ÚLTIMO dia de cada período (semana fecha domingo;
+  // mês fecha no último dia) — período ainda em curso usa o saldo de hoje.
+  const chaveDoPeriodo = (iso) => {
+    const dt = new Date(iso + 'T00:00:00');
+    if (granularidade === 'semana') {
+      const fimSemana = new Date(dt);
+      fimSemana.setDate(dt.getDate() + (6 - dt.getDay()));
+      return fimSemana.toISOString().slice(0, 10);
+    }
+    const fimMes = new Date(dt.getFullYear(), dt.getMonth() + 1, 0);
+    return fimMes.toISOString().slice(0, 10);
+  };
+  const saldoDoPeriodo = new Map();
+  serieDiaria.forEach(x => saldoDoPeriodo.set(chaveDoPeriodo(x.data), x.saldo));
+  const chaves = [...saldoDoPeriodo.keys()].sort();
+  return {
+    labels: chaves.map(k => granularidade === 'semana' ? fmtDiaCurto(k) : fmtMesCurto(k)),
+    valores: chaves.map(k => saldoDoPeriodo.get(k)),
+  };
+}
+
+function buildTendenciaDesviosBlock(desvios) {
+  let granularidade = 'semana';
+  const canvasId = 'chart-tendencia-desvios';
+
+  const wrap = el('div', {});
+  wrap.appendChild(el('div', { class: 'section-title' }, [
+    el('h2', {}, ['Linha do tempo de desvios']),
+    el('span', { class: 'hint' }, ['Saldo de desvios em aberto ao longo do tempo']),
+  ]));
+
+  const toggleWrap = el('div', { class: 'toggle-group' });
+  const card = el('div', { class: 'card chart-card has-tip', 'data-tip':
+    'Saldo em aberto = quantos desvios estavam pendentes (não regularizados) ao final de cada período.\nUsa a data de abertura (created_at) e a data de regularização de cada desvio — informação já salva desde o primeiro upload, upload nunca apaga linha antiga.\nPeríodo em curso (semana/mês atual) mostra o saldo de hoje.' },
+    [el('div', { class: 'chart-wrap' }, [el('canvas', { id: canvasId })])]);
+
+  function desenhar() {
+    const { labels, valores } = calcularSerieSaldoAberto(desvios, granularidade);
+    desenharGraficoLinha(canvasId, labels, valores, { unidade: 'desvio(s) em aberto' });
+    [...toggleWrap.children].forEach(b => b.classList.toggle('btn-accent', b.dataset.g === granularidade));
+  }
+
+  ['dia', 'semana', 'mes'].forEach(g => {
+    const btn = el('button', { class: 'btn btn-sm', 'data-g': g, onclick: () => { granularidade = g; desenhar(); } }, [GRANULARIDADE_LABEL[g]]);
+    toggleWrap.appendChild(btn);
+  });
+
+  wrap.appendChild(toggleWrap);
+  wrap.appendChild(card);
+  queueMicrotask(desenhar);
+  return wrap;
+}
+
+function desenharGraficoLinha(canvasId, labels, valores, { unidade = '' } = {}) {
+  let ctx = document.getElementById(canvasId);
+  if (!ctx) return;
+  if (chartRefs.has(canvasId)) chartRefs.get(canvasId).destroy();
+
+  if (!labels.length) {
+    ctx.replaceWith(el('div', { class: 'empty-state', id: canvasId }, ['Sem dados ainda.']));
+    return;
+  }
+  if (ctx.tagName !== 'CANVAS') { const novo = el('canvas', { id: canvasId }); ctx.replaceWith(novo); ctx = novo; }
+
+  const gridColor = cssVar('--chart-grid');
+  const axisColor = cssVar('--chart-axis');
+  const inkMuted = cssVar('--chart-ink-2');
+  const linha = cssVar('--cat-1');
+
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets: [{
+      data: valores, borderColor: linha, backgroundColor: comAlpha(linha, 0.12),
+      fill: true, tension: 0.25, pointRadius: 3, pointBackgroundColor: linha, borderWidth: 2,
+    }] },
+    options: {
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (c) => `${c.raw} ${unidade}` } },
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { precision: 0, color: inkMuted }, grid: { color: gridColor, drawTicks: false }, border: { color: axisColor } },
+        x: { ticks: { color: inkMuted }, grid: { display: false }, border: { color: axisColor } },
+      },
+    },
+  });
+  chartRefs.set(canvasId, chart);
 }
 
 function buildDesviosBlock(desvios) {
