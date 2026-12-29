@@ -68,7 +68,6 @@ async function showApp(session) {
     // initManual(session);
     initSugestoes(session);
     initConsultaAtivo(session);
-    initUsuarios(session);
     await aplicarPermissoes(session);
     atualizarUltimaAtualizacao();
     document.addEventListener('dados-atualizados', atualizarUltimaAtualizacao);
@@ -76,14 +75,26 @@ async function showApp(session) {
   }
 }
 
-// Mostra a aba "Usuários" só pra quem tem profiles.role = 'admin'. É só UX —
-// a Edge Function de cadastro (admin-criar-usuario) valida de novo no
-// servidor, então esconder o botão aqui não é a única barreira.
+// Mostra a aba "Usuários" e só então carrega o módulo (initUsuarios) pra
+// quem tem profiles.role = 'admin'. Antes initUsuarios(session) rodava pra
+// qualquer usuário logado — só o botão do menu ficava escondido, mas o
+// módulo já buscava e renderizava a lista completa de usuários (nome,
+// e-mail, role de todo mundo) dentro de #usuarios-root, que ficava parado
+// no DOM: dava pra ver tudo via inspecionar/F12 mesmo sem o botão aparecer.
+// Agora o módulo só é chamado depois de confirmado que é admin — usuário
+// padrão nunca chega a buscar/renderizar esse conteúdo. Mesmo assim: a
+// Edge Function de cadastro (admin-criar-usuario) valida de novo no
+// servidor, então esconder aqui não é a única barreira — e a policy de
+// leitura de profiles no banco também foi restringida (cada um só lê a
+// própria linha, exceto admin).
 async function aplicarPermissoes(session) {
   const btnUsuarios = document.getElementById('tab-btn-usuarios');
   if (!btnUsuarios) return;
   const { data } = await supa.from('profiles').select('role').eq('id', session.user.id).single();
-  if (data?.role === 'admin') btnUsuarios.hidden = false;
+  if (data?.role === 'admin') {
+    btnUsuarios.hidden = false;
+    initUsuarios(session);
+  }
 }
 
 function showLogin() {
