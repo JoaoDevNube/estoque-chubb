@@ -253,26 +253,30 @@ function buildObservacoesFornecedorBlock(invItens, total) {
   const chavesObs = chavesPorValorDesc(porObs);
   const coresObs = coresParaChavesPorFrequencia(porObs);
 
-  // --- Fornecedor (coluna Fornecedor do Inventário) — cor fixa por
-  // identidade (mesmo critério do Perfil do parque: fornecedor é quem é,
-  // não um ranking, então a cor não pode pular quando o volume muda) ---
+  // --- Fornecedor (coluna Fornecedor do Inventário) — rosca ficava
+  // ilegível com 20+ fornecedores (fatia de 1 ativo = confete). Barra
+  // horizontal ranqueada (maior primeiro), cor única — nome completo já
+  // identifica a categoria, não precisa de cor por fornecedor. Trocado por
+  // pedido de 30/12/2026. ---
   const porFornecedor = contarPorChaveNormalizada(invItens, 'fornecedor');
   const chavesFornecedor = chavesPorValorDesc(porFornecedor);
-  const coresFornecedor = coresParaChavesAbertas(chavesFornecedor);
 
   const wrap = el('div', {});
   wrap.appendChild(el('div', { class: 'section-title' }, [
     el('h3', {}, ['Observações e fornecedor']),
     el('span', { class: 'hint' }, ['Colunas Observações e Fornecedor do Inventário']),
   ]));
-  const grid = el('div', { class: 'grid grid-2' });
-  grid.appendChild(chartCard('chart-inv-observacoes', chavesObs, chavesObs.map(c => porObs[c]), chavesObs.map(c => coresObs.get(c)),
+  // Empilhado (não lado a lado): a lista de fornecedores cresce em altura
+  // conforme a quantidade de fornecedores distintos, e não sobra par de
+  // mesma altura pra um grid-2 ficar bonito.
+  const stack = el('div', { class: 'grid' });
+  stack.appendChild(chartCard('chart-inv-observacoes', chavesObs, chavesObs.map(c => porObs[c]), chavesObs.map(c => coresObs.get(c)),
     { unidade: 'item(ns)', total,
       tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Observações.\nConta quantos itens têm cada texto exato nesse campo, como veio na planilha; vazio vira "Não informado".' }));
-  grid.appendChild(donutCard('chart-inv-fornecedor', chavesFornecedor, chavesFornecedor.map(c => porFornecedor[c]), chavesFornecedor.map(c => coresFornecedor.get(c)),
-    { unidade: 'ativo(s)', total, centro: 'Ativos',
-      tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Fornecedor.\nConta quantos ativos tem cada fornecedor, maiúsculas e minúsculas tratadas como iguais; vazio vira "Não informado".\nCor por categoria segue a identidade do fornecedor (não o volume) — não muda se o ranking mudar num próximo envio.' }));
-  wrap.appendChild(grid);
+  stack.appendChild(rankedBarCard('chart-inv-fornecedor', chavesFornecedor, chavesFornecedor.map(c => porFornecedor[c]),
+    { unidade: 'ativo(s)', total,
+      tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Fornecedor.\nConta quantos ativos tem cada fornecedor, maiúsculas e minúsculas tratadas como iguais; vazio vira "Não informado".\nOrdenado do maior pro menor; passe o mouse numa barra pra ver o nome completo e o percentual do total.' }));
+  wrap.appendChild(stack);
   return wrap;
 }
 
@@ -741,6 +745,97 @@ function desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total
     if (onClick) item.addEventListener('click', () => onClick(i));
     legendEl.appendChild(item);
   });
+}
+
+// Card de barras HORIZONTAIS ranqueadas (maior primeiro) — pra listas com
+// muita categoria (ex.: Fornecedor, >20 valores) onde rosca/barra vertical
+// não cabe: nome completo não cabe no eixo X, e rosca com fatia de 1 vira
+// "confete" ilegível. Cada item é uma linha só, altura do card cresce com a
+// quantidade de itens (sem paginar nem agrupar cauda em "Outros" — list de
+// auditoria, cada fornecedor com 1 ativo só ainda importa pra quem audita).
+// Cor única (não por categoria): aqui a cor não precisa carregar identidade
+// porque o nome já tá escrito por extenso do lado — resolve o "24ª cor
+// ilegível" sem inventar tom novo.
+export function rankedBarCard(canvasId, labels, values, { unidade = '', total = null, tooltip = '', cor = null } = {}) {
+  const chartWrap = el('div', { class: 'chart-wrap chart-wrap-ranked' }, [el('canvas', { id: canvasId })]);
+  const attrs = { class: 'card chart-card' + (tooltip ? ' has-tip' : '') };
+  if (tooltip) attrs['data-tip'] = tooltip;
+  const card = el('div', attrs, [chartWrap]);
+  queueMicrotask(() => desenharBarraRankeada(canvasId, chartWrap, labels, values, { unidade, total, cor }));
+  return card;
+}
+
+const ALTURA_LINHA_RANKEADA = 26; // px por item
+const ALTURA_MIN_RANKEADA = 140;
+
+function truncaRotulo(label, max = 30) {
+  return label.length > max ? label.slice(0, max - 1).trimEnd() + '…' : label;
+}
+
+const valueLabelPluginHorizontal = {
+  id: 'valueLabelH',
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart;
+    const meta = chart.getDatasetMeta(0);
+    ctx.save();
+    ctx.fillStyle = cssVar('--text');
+    ctx.font = '600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    meta.data.forEach((bar, i) => {
+      const value = chart.data.datasets[0].data[i];
+      if (value === 0 || value == null) return;
+      ctx.fillText(String(value), bar.x + 6, bar.y);
+    });
+    ctx.restore();
+  },
+};
+
+function desenharBarraRankeada(canvasId, chartWrap, labels, values, { unidade, total, cor }) {
+  let ctx = document.getElementById(canvasId);
+  if (!ctx) return;
+  if (chartRefs.has(canvasId)) chartRefs.get(canvasId).destroy();
+
+  if (!labels.length) {
+    ctx.replaceWith(el('div', { class: 'empty-state', id: canvasId }, ['Sem dados ainda.']));
+    return;
+  }
+  if (ctx.tagName !== 'CANVAS') { const novo = el('canvas', { id: canvasId }); ctx.replaceWith(novo); ctx = novo; }
+
+  const altura = Math.max(ALTURA_MIN_RANKEADA, labels.length * ALTURA_LINHA_RANKEADA + 30);
+  chartWrap.style.height = altura + 'px';
+
+  const gridColor = cssVar('--chart-grid');
+  const axisColor = cssVar('--chart-axis');
+  const inkMuted = cssVar('--chart-ink-2');
+  const corBarra = cor || cssVar('--navy');
+  const rotulosCompletos = labels.map(l => String(l));
+  const rotulosCurtos = rotulosCompletos.map(l => truncaRotulo(l));
+
+  const chart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: rotulosCurtos, datasets: [{ data: values, backgroundColor: corBarra, barThickness: 16, borderRadius: { topRight: 4, bottomRight: 4 }, borderSkipped: 'left' }] },
+    plugins: [valueLabelPluginHorizontal],
+    options: {
+      indexAxis: 'y',
+      maintainAspectRatio: false,
+      layout: { padding: { right: 36 } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => rotulosCompletos[items[0].dataIndex],
+            label: (c) => `${c.raw} ${unidade}${total ? ` (${((c.raw / total) * 100).toFixed(0)}% do total)` : ''}`,
+          },
+        },
+      },
+      scales: {
+        x: { beginAtZero: true, ticks: { precision: 0, color: inkMuted }, grid: { color: gridColor, drawTicks: false }, border: { color: axisColor } },
+        y: { ticks: { color: inkMuted, autoSkip: false }, grid: { display: false }, border: { color: axisColor } },
+      },
+    },
+  });
+  chartRefs.set(canvasId, chart);
 }
 
 // Cor estável pra categorias "abertas" (texto livre, tipo "motivo"): ordena
