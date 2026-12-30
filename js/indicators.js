@@ -263,20 +263,21 @@ function buildObservacoesFornecedorBlock(invItens, total) {
 
   const wrap = el('div', {});
   wrap.appendChild(el('div', { class: 'section-title' }, [
-    el('h3', {}, ['Observações e fornecedor']),
-    el('span', { class: 'hint' }, ['Colunas Observações e Fornecedor do Inventário']),
+    el('h3', {}, ['Observações']),
+    el('span', { class: 'hint' }, ['Coluna Observações do Inventário']),
   ]));
-  // Empilhado (não lado a lado): a lista de fornecedores cresce em altura
-  // conforme a quantidade de fornecedores distintos, e não sobra par de
-  // mesma altura pra um grid-2 ficar bonito.
-  const stack = el('div', { class: 'grid' });
-  stack.appendChild(chartCard('chart-inv-observacoes', chavesObs, chavesObs.map(c => porObs[c]), chavesObs.map(c => coresObs.get(c)),
+  wrap.appendChild(chartCard('chart-inv-observacoes', chavesObs, chavesObs.map(c => porObs[c]), chavesObs.map(c => coresObs.get(c)),
     { unidade: 'item(ns)', total,
       tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Observações.\nConta quantos itens têm cada texto exato nesse campo, como veio na planilha; vazio vira "Não informado".' }));
-  stack.appendChild(rankedBarCard('chart-inv-fornecedor', chavesFornecedor, chavesFornecedor.map(c => porFornecedor[c]),
+  // Cada gráfico com seu título; empilhados porque a lista de fornecedores
+  // cresce em altura conforme a quantidade de fornecedores distintos.
+  wrap.appendChild(el('div', { class: 'section-title' }, [
+    el('h3', {}, ['Ativos por fornecedor']),
+    el('span', { class: 'hint' }, ['Coluna Fornecedor do Inventário']),
+  ]));
+  wrap.appendChild(rankedBarCard('chart-inv-fornecedor', chavesFornecedor, chavesFornecedor.map(c => porFornecedor[c]),
     { unidade: 'ativo(s)', total,
       tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Fornecedor.\nConta quantos ativos tem cada fornecedor, maiúsculas e minúsculas tratadas como iguais; vazio vira "Não informado".\nOrdenado do maior pro menor; passe o mouse numa barra pra ver o nome completo e o percentual do total.' }));
-  wrap.appendChild(stack);
   return wrap;
 }
 
