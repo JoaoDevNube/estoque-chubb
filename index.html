@@ -114,6 +114,15 @@
         <span class="brand-sub">Controle de Estoque</span>
       </div>
 
+      <!-- Só aparece em telas estreitas (ver css/style.css) — com 7 abas, a
+           barra horizontal de baixo deixava a maioria fora da tela sem
+           nenhuma pista de que dava pra arrastar pros lados. -->
+      <button id="btn-mobile-menu" class="mobile-menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="app-tabs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>
+        </svg>
+      </button>
+
       <nav class="app-tabs" id="app-tabs">
         <button data-tab="dashboard" data-title="Indicadores" class="tab-btn active">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

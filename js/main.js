@@ -193,7 +193,41 @@ function wireTabs() {
     tabs.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + key));
     if (pageTitle) pageTitle.textContent = btn.dataset.title || btn.textContent.trim();
+    fecharMenuMobile();
   });
+  wireMenuMobile(tabs);
+}
+
+// Botão hamburguer (só existe/aparece em telas estreitas — ver css/style.css).
+// Abre/fecha o dropdown de navegação, fecha ao escolher uma aba e ao clicar
+// fora dele.
+function wireMenuMobile(tabs) {
+  const btn = document.getElementById('btn-mobile-menu');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const aberto = tabs.classList.toggle('mobile-open');
+    btn.setAttribute('aria-expanded', String(aberto));
+    if (aberto) {
+      // top calculado na hora, não fixo no CSS — a barra da sidebar pode
+      // ter 1 ou 2 linhas dependendo do tamanho do e-mail do usuário/tela.
+      const sidebar = document.querySelector('.app-sidebar');
+      const altura = sidebar ? sidebar.getBoundingClientRect().height : 0;
+      tabs.style.top = altura + 'px';
+      tabs.style.maxHeight = `calc(100vh - ${altura}px)`;
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (!tabs.classList.contains('mobile-open')) return;
+    if (tabs.contains(e.target) || btn.contains(e.target)) return;
+    fecharMenuMobile();
+  });
+}
+
+function fecharMenuMobile() {
+  const tabs = document.getElementById('app-tabs');
+  const btn = document.getElementById('btn-mobile-menu');
+  if (tabs) tabs.classList.remove('mobile-open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
 async function boot() {

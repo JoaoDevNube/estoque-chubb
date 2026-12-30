@@ -131,13 +131,46 @@ a{color:var(--navy)}
 .tab-panel{display:none}
 .tab-panel.active{display:block}
 
+.mobile-menu-toggle{display:none}
+
 @media (max-width:900px){
   .app-shell{flex-direction:column}
-  .app-sidebar{width:100%;height:auto;position:relative;flex-direction:row;align-items:center;padding:0}
+  .app-sidebar{width:100%;height:auto;position:relative;flex-direction:row;align-items:center;padding:0;flex-wrap:wrap}
   .sidebar-brand{padding:12px 16px;flex:none}
-  .app-tabs{flex-direction:row;flex:1;overflow-x:auto;padding:8px}
-  .tab-btn{width:auto;white-space:nowrap;border-left:none;border-bottom:3px solid transparent}
-  .tab-btn.active{border-bottom-color:var(--cyan)}
+
+  /* Botão hamburguer — único jeito de abrir o menu em telas estreitas.
+     Fica entre a marca e o bloco de usuário na mesma linha (margin-left:auto
+     empurra ele + o bloco de usuário pra direita, já que a nav, fechada,
+     não ocupa espaço — ver .app-tabs abaixo). */
+  .mobile-menu-toggle{
+    display:flex;align-items:center;justify-content:center;
+    width:36px;height:36px;margin-left:auto;margin-right:10px;flex:none;
+    background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);
+    border-radius:8px;color:#fff;
+  }
+  .mobile-menu-toggle:hover{background:rgba(255,255,255,.2)}
+  .mobile-menu-toggle svg{width:19px;height:19px}
+
+  /* Fechado: não ocupa espaço nenhum na barra. Aberto (.mobile-open):
+     dropdown vertical cobrindo a tela toda. position:fixed (não absolute)
+     de propósito — o `top` real é calculado em js/main.js (altura da
+     sidebar no momento do clique, que pode ter 1 ou 2 linhas conforme o
+     e-mail do usuário quebra ou não) e aplicado inline; fixed também evita
+     que o dropdown fique cortado pelo overflow-y:auto que a sidebar herda
+     do estilo desktop, e evita herdar a largura errada caso algum outro
+     elemento da página (ex.: a barra de Filtros) force rolagem horizontal.
+     Troca o padrão anterior de "barra horizontal com scroll escondido" —
+     com 7 abas a maioria ficava fora da tela sem nenhuma pista de que dava
+     pra arrastar. */
+  .app-tabs{
+    display:none;position:fixed;left:0;right:0;top:0;
+    flex-direction:column;gap:3px;padding:8px;
+    background:linear-gradient(190deg,var(--navy) 0%,var(--navy-dark) 65%,#07052E 100%);
+    box-shadow:0 14px 28px rgba(0,0,0,.3);max-height:70vh;overflow-y:auto;z-index:40;
+  }
+  .app-tabs.mobile-open{display:flex}
+  .tab-btn{width:100%;white-space:normal;border-left:3px solid transparent;border-bottom:none}
+  .tab-btn.active{border-bottom-color:transparent;border-left-color:var(--cyan)}
   .sidebar-user{flex-direction:row;align-items:center;border-top:none;border-left:1px solid rgba(255,255,255,.12);width:auto}
   .btn-ghost{width:auto}
   .app-main{padding:18px 16px 32px}

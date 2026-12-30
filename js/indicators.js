@@ -240,41 +240,38 @@ function buildInventarioBlock(invItens, desvios) {
   // numa fatia/barra filtra os outros 2 gráficos) ---
   wrap.appendChild(buildPerfilDoParque(invItens));
 
-  // --- Alertas de auditoria (coluna Alerta_Auditoria do Inventário) ---
-  wrap.appendChild(buildAlertasAuditoriaBlock(invItens, total));
+  // --- Observações e Fornecedor (coluna Alerta_Auditoria tirada por pedido
+  // de 30/12/2026 — base inteira vinha sem preencher esse campo, então a
+  // rosca só mostrava "Sem alerta 100%", sem nenhuma utilidade) ---
+  wrap.appendChild(buildObservacoesFornecedorBlock(invItens, total));
   return wrap;
 }
 
-// Agrupa pela coluna Alerta_Auditoria do Inventário — linha em branco vira
-// "Sem alerta" (bucket cinza/neutro, fora da paleta categórica — é um
-// status, não uma identidade, então não disputa cor com os outros alertas).
-function buildAlertasAuditoriaBlock(invItens, total) {
+function buildObservacoesFornecedorBlock(invItens, total) {
   // --- Observações ---
   const porObs = contarPorChave(invItens, 'observacoes');
   const chavesObs = chavesPorValorDesc(porObs);
   const coresObs = coresParaChavesPorFrequencia(porObs);
 
-  // --- Alerta_Auditoria ---
-  const porAlerta = {};
-  invItens.forEach(i => {
-    const v = (i.alerta_auditoria || '').toString().trim() || 'Sem alerta';
-    porAlerta[v] = (porAlerta[v] || 0) + 1;
-  });
-  const chavesAlerta = chavesPorValorDesc(porAlerta);
-  const coresAlerta = coresParaChavesPorFrequencia(porAlerta);
+  // --- Fornecedor (coluna Fornecedor do Inventário) — cor fixa por
+  // identidade (mesmo critério do Perfil do parque: fornecedor é quem é,
+  // não um ranking, então a cor não pode pular quando o volume muda) ---
+  const porFornecedor = contarPorChaveNormalizada(invItens, 'fornecedor');
+  const chavesFornecedor = chavesPorValorDesc(porFornecedor);
+  const coresFornecedor = coresParaChavesAbertas(chavesFornecedor);
 
   const wrap = el('div', {});
   wrap.appendChild(el('div', { class: 'section-title' }, [
-    el('h3', {}, ['Alertas de auditoria']),
-    el('span', { class: 'hint' }, ['Colunas Observações e Alerta_Auditoria do Inventário']),
+    el('h3', {}, ['Observações e fornecedor']),
+    el('span', { class: 'hint' }, ['Colunas Observações e Fornecedor do Inventário']),
   ]));
   const grid = el('div', { class: 'grid grid-2' });
   grid.appendChild(chartCard('chart-inv-observacoes', chavesObs, chavesObs.map(c => porObs[c]), chavesObs.map(c => coresObs.get(c)),
     { unidade: 'item(ns)', total,
       tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Observações.\nConta quantos itens têm cada texto exato nesse campo, como veio na planilha; vazio vira "Não informado".' }));
-  grid.appendChild(donutCard('chart-alerta-auditoria', chavesAlerta, chavesAlerta.map(c => porAlerta[c]), chavesAlerta.map(c => coresAlerta.get(c)),
-    { unidade: 'item(ns)', total, centro: 'Itens',
-      tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Alerta_Auditoria.\nAgrupa pelo texto exato desse campo, como veio na planilha; linha vazia vira "Sem alerta".\nCor por categoria segue o volume (quem tem mais itens pega cor própria) — categorias raras dividem o cinza, senão a rosca inteira ficava cinza quando tem mais de 8 textos diferentes.' }));
+  grid.appendChild(donutCard('chart-inv-fornecedor', chavesFornecedor, chavesFornecedor.map(c => porFornecedor[c]), chavesFornecedor.map(c => coresFornecedor.get(c)),
+    { unidade: 'ativo(s)', total, centro: 'Ativos',
+      tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Fornecedor.\nConta quantos ativos tem cada fornecedor, maiúsculas e minúsculas tratadas como iguais; vazio vira "Não informado".\nCor por categoria segue a identidade do fornecedor (não o volume) — não muda se o ranking mudar num próximo envio.' }));
   wrap.appendChild(grid);
   return wrap;
 }

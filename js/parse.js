@@ -65,6 +65,7 @@ const SCHEMAS = {
       observacoes: ['observacoes', 'obs'],
       data_compra: { aliases: ['datacompra'], date: true },
       alerta_auditoria: ['alertaauditoria'],
+      fornecedor: ['fornecedor'],
     },
     // Linha entra se tiver serial OU patrimônio (.some() = "qualquer um dos
     // dois") — antes exigia só serial, e isso descartava silenciosamente
