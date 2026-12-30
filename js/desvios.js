@@ -1,6 +1,7 @@
 import { supa, selectAll } from './supa.js';
 import { runCrossCheck } from './crosscheck.js';
 import { el, toast, openModal, fmtDate, escapeHtml } from './ui.js';
+import { CATEGORY_LABEL } from './indicators.js';
 
 export const STATUS_LABEL = {
   aberto: 'Aberto', em_tratativa: 'Em tratativa', aguardando_chubb: 'Aguardando Chubb', regularizado: 'Regularizado',
@@ -58,7 +59,7 @@ async function render() {
   }, [
     el('option', { value: '' }, ['Todas as categorias']),
     ...['usuario', 'localizacao', 'status', 'movimentacao', 'patrimonio', 'emprestimo_devolucao', 'regularizacao'].map(c =>
-      el('option', { value: c, ...(c === currentFilterCategoria ? { selected: 'selected' } : {}) }, [c])),
+      el('option', { value: c, ...(c === currentFilterCategoria ? { selected: 'selected' } : {}) }, [CATEGORY_LABEL[c] || c])),
   ]);
   const inputPatrimonio = el('input', {
     type: 'search', class: 'filtro-patrimonio', placeholder: 'Buscar por patrimônio (Ativo)…', value: currentFilterPatrimonio,
@@ -125,7 +126,7 @@ async function render() {
   data.forEach(d => {
     tbody.appendChild(el('tr', {}, [
       el('td', {}, [fmtDate(d.data_identificacao)]),
-      el('td', {}, [d.categoria]),
+      el('td', {}, [CATEGORY_LABEL[d.categoria] || d.categoria]),
       // Selo de "reincidente" escondido por pedido (29/12/2026) — cálculo de
       // reincidência tá desligado em js/crosscheck.js (ver comentário lá).
       el('td', {}, [TIPO_LABEL[d.tipo_desvio] || d.tipo_desvio]),

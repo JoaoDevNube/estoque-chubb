@@ -35,10 +35,7 @@ async function fetchSugestoes() {
 async function render() {
   const root = document.getElementById('sugestoes-root');
   root.innerHTML = '';
-  root.appendChild(el('div', { class: 'section-title' }, [
-    el('h2', {}, ['Melhorias e sugestões']),
-    el('span', { class: 'hint' }, ['Peça uma visão/página nova ou relate um problema — acompanhe o andamento aqui']),
-  ]));
+  root.appendChild(el('p', { class: 'page-intro' }, ['Peça uma visão ou página nova, ou relate um problema — e acompanhe o andamento aqui.']));
 
   root.appendChild(formNovaSugestao());
 
@@ -91,13 +88,16 @@ function formNovaSugestao() {
   const fTipo = el('select', {}, Object.entries(TIPO_LABEL).map(([v, l]) => el('option', { value: v }, [l])));
   const fDescricao = el('textarea', {
     placeholder: 'Descreva o que você precisa — quanto mais contexto, melhor pra priorizar',
-    style: 'width:100%;min-height:70px;padding:8px 10px;border:1px solid #ddd;border-radius:7px;resize:vertical;box-sizing:border-box',
   });
 
   return el('div', { class: 'card', style: 'margin-bottom:16px' }, [
-    el('h3', {}, ['Nova sugestão']),
-    el('div', { class: 'grid grid-3', style: 'margin:12px 0' }, [fTitulo, fTipo, el('span', { class: 'kpi-note' }, [`Solicitante: ${userEmail}`])]),
-    fDescricao,
+    el('h3', { style: 'font-size:15px' }, ['Nova sugestão']),
+    el('p', { class: 'kpi-note', style: 'margin:0 0 12px' }, [`Solicitante: ${userEmail}`]),
+    el('div', { class: 'grid grid-2', style: 'grid-template-columns:2fr 1fr;margin-bottom:12px' }, [
+      el('div', { class: 'form-row', style: 'margin:0' }, [el('label', {}, ['Título']), fTitulo]),
+      el('div', { class: 'form-row', style: 'margin:0' }, [el('label', {}, ['Tipo']), fTipo]),
+    ]),
+    el('div', { class: 'form-row', style: 'margin:0' }, [el('label', {}, ['Descrição']), fDescricao]),
     el('button', {
       class: 'btn btn-accent', style: 'margin-top:12px',
       onclick: async () => {

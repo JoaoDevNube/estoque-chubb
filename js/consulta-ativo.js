@@ -48,13 +48,11 @@ function render() {
   if (!root) return;
   root.innerHTML = '';
 
-  root.appendChild(el('div', { class: 'section-title' }, [
-    el('h2', {}, ['Consulta de Ativo']),
-    el('span', { class: 'hint' }, ['Digite o número do Ativo (patrimônio) e veja o status dele nas 3 bases — com ou sem desvio']),
-  ]));
+  root.appendChild(el('p', { class: 'page-intro' }, ['Digite o número do Ativo (patrimônio) e veja o status dele nas 3 bases — com ou sem desvio.']));
 
-  const input = el('input', { type: 'search', placeholder: 'Número do Ativo…', style: 'max-width:320px' });
-  root.appendChild(el('div', { class: 'filter-bar' }, [input]));
+  const input = el('input', { type: 'search', placeholder: 'Número do Ativo', 'aria-label': 'Número do Ativo', autocomplete: 'off' });
+  const iconeBusca = el('span', { html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>' });
+  root.appendChild(el('div', { class: 'filter-bar' }, [el('div', { class: 'search-field' }, [iconeBusca.firstChild, input])]));
 
   const resultsWrap = el('div', { class: 'consulta-resultados' });
   root.appendChild(resultsWrap);

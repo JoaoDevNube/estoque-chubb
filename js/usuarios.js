@@ -27,10 +27,7 @@ async function render() {
   if (!root) return;
   root.innerHTML = '';
 
-  root.appendChild(el('div', { class: 'section-title' }, [
-    el('h2', {}, ['Cadastro de usuários']),
-    el('span', { class: 'hint' }, ['Novo usuário entra com acesso padrão — só não pode cadastrar outros usuários']),
-  ]));
+  root.appendChild(el('p', { class: 'page-intro' }, ['Novo usuário entra com acesso padrão — só não pode cadastrar outros usuários.']));
 
   const fNome = el('input', { type: 'text', placeholder: 'Nome completo' });
   const fEmail = el('input', { type: 'email', placeholder: 'e-mail@tivit.com' });
@@ -85,7 +82,7 @@ async function render() {
 
   root.appendChild(el('div', { class: 'card' }, [form]));
 
-  root.appendChild(el('div', { class: 'section-title', style: 'margin-top:24px' }, [el('h3', {}, ['Usuários cadastrados'])]));
+  root.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['Usuários cadastrados'])]));
   const tableWrap = el('div', { class: 'card' }, [el('div', { class: 'empty-state' }, ['Carregando…'])]);
   root.appendChild(tableWrap);
 

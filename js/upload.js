@@ -24,11 +24,9 @@ export function initUpload(session) {
   const root = document.getElementById('upload-root');
   root.innerHTML = '';
 
-  root.appendChild(el('div', {}, [
-    el('h2', {}, ['Enviar bases']),
-    el('p', { class: 'kpi-note', style: 'margin-bottom:14px' }, [
-      'Cada envio vira um novo lote (nada é sobrescrito). O cruzamento de desvios roda automaticamente contra o lote mais recente de cada base principal.',
-    ]),
+  root.appendChild(el('div', { class: 'section-title', style: 'margin-top:0' }, [el('h2', {}, ['Enviar bases'])]));
+  root.appendChild(el('p', { class: 'page-intro' }, [
+    'Cada envio vira um novo lote (nada é sobrescrito). O cruzamento de desvios roda automaticamente contra o lote mais recente de cada base principal.',
   ]));
   const grid = el('div', { class: 'grid grid-3' });
   BASES.forEach(b => grid.appendChild(buildDropzone(b)));
@@ -183,7 +181,7 @@ async function renderHistory() {
   box.innerHTML = '';
   data.forEach(u => {
     box.appendChild(el('div', { class: 'upload-row' }, [
-      el('span', { class: 'name' }, [`${labels[u.tipo] || u.tipo} — ${u.nome_arquivo || 'sem nome'}`]),
+      el('span', { class: 'name' }, [el('span', { class: 'pill pill-tipo' }, [labels[u.tipo] || u.tipo]), u.nome_arquivo || 'sem nome']),
       el('span', { class: 'meta' }, [fmtDateTime(u.created_at) + (u.profiles?.nome ? ' · ' + u.profiles.nome : '')]),
     ]));
   });

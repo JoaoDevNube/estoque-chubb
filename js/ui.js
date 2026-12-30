@@ -24,6 +24,12 @@ export function el(tag, attrs, children) {
   return node;
 }
 
+// Número inteiro/decimal no formato brasileiro (1.866, não 1866 nem 1,866).
+export function fmtNum(n) {
+  if (n === null || n === undefined || Number.isNaN(Number(n))) return '—';
+  return Number(n).toLocaleString('pt-BR');
+}
+
 export function fmtPct(n) {
   if (n === null || n === undefined || Number.isNaN(n)) return '—';
   return n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';

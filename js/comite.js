@@ -5,9 +5,9 @@
 // fonte de dados paralela.
 import { supa, selectAll } from './supa.js';
 import { latestUpload } from './crosscheck.js';
-import { el, fmtPct, fmtDateTime } from './ui.js';
+import { el, fmtPct, fmtDateTime, fmtNum } from './ui.js';
 import {
-  chartCard, donutCard, contarPorChaveNormalizada, chavesPorValorDesc,
+  donutCard, rankedBarCard, contarPorChaveNormalizada, chavesPorValorDesc,
   coresParaChavesAbertas, corDaCategoria, CATEGORY_LABEL,
   unificarGrafias, CAMPOS_TEXTO_INVENTARIO,
 } from './indicators.js';
@@ -105,7 +105,7 @@ async function calcularDados() {
 function resumoExecutivo(d) {
   if (!d.total) return 'Sem lote de inventário enviado ainda — envie a base em "Bases" pra calcular o resumo.';
   const partes = [
-    `Inventário com ${d.total} ativo(s) cadastrado(s), acuracidade de ${fmtPct(d.acuracidade)} e rastreabilidade de ${fmtPct(d.rastreabilidade)}.`,
+    `Inventário com ${fmtNum(d.total)} ativo(s) cadastrado(s), acuracidade de ${fmtPct(d.acuracidade)} e rastreabilidade de ${fmtPct(d.rastreabilidade)}.`,
     d.pendentesTotal
       ? `${d.pendentesTotal} desvio(s) pendente(s) de ajuste no momento.`
       : 'Nenhum desvio pendente de ajuste no momento.',
@@ -148,23 +148,26 @@ async function render() {
   root.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['Indicadores do inventário'])]));
   const grid = el('div', { class: 'grid grid-3' });
   grid.appendChild(kpiCard('Acuracidade do estoque', d.total ? fmtPct(d.acuracidade) : '—', tier(d.acuracidade ?? 0, 95, 90),
-    d.total ? `${d.total - d.divergentes} sem divergência de ${d.total}` : ''));
+    d.total ? `${fmtNum(d.total - d.divergentes)} sem divergência de ${fmtNum(d.total)}` : ''));
   grid.appendChild(kpiCard('Rastreabilidade', d.total ? fmtPct(d.rastreabilidade) : '—', tier(d.rastreabilidade ?? 0, 95, 90),
-    d.total ? `${d.rastreaveis} completos de ${d.total}` : ''));
-  grid.appendChild(kpiCard('Ativos cadastrados', d.total ? String(d.total) : '—', 'neutro', ''));
+    d.total ? `${fmtNum(d.rastreaveis)} completos de ${fmtNum(d.total)}` : ''));
+  grid.appendChild(kpiCard('Ativos cadastrados', d.total ? fmtNum(d.total) : '—', 'neutro', ''));
   root.appendChild(grid);
 
-  const gridPosse = el('div', { class: 'grid grid-3' });
-  gridPosse.appendChild(kpiCard('Em estoque livre', d.total ? fmtPct(d.estoqueLivrePct) : '—', 'ok', d.total ? `${d.emEstoqueLivre} de ${d.total}` : ''));
-  gridPosse.appendChild(kpiCard('Em assistência técnica', d.total ? fmtPct(d.assistenciaPct) : '—', 'warn', d.total ? `${d.emAssistencia} de ${d.total}` : ''));
-  gridPosse.appendChild(kpiCard('Com colaborador vinculado', d.total ? fmtPct(d.colaboradorPct) : '—', 'neutro', d.total ? `${d.comColaborador} de ${d.total}` : ''));
+  const gridPosse = el('div', { class: 'grid grid-3', style: 'margin-top:12px' });
+  gridPosse.appendChild(kpiCard('Em estoque livre', d.total ? fmtPct(d.estoqueLivrePct) : '—', 'ok', d.total ? `${fmtNum(d.emEstoqueLivre)} de ${fmtNum(d.total)}` : ''));
+  gridPosse.appendChild(kpiCard('Em assistência técnica', d.total ? fmtPct(d.assistenciaPct) : '—', 'warn', d.total ? `${fmtNum(d.emAssistencia)} de ${fmtNum(d.total)}` : ''));
+  gridPosse.appendChild(kpiCard('Com colaborador vinculado', d.total ? fmtPct(d.colaboradorPct) : '—', 'neutro', d.total ? `${fmtNum(d.comColaborador)} de ${fmtNum(d.total)}` : ''));
   root.appendChild(gridPosse);
 
   root.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['Perfil do parque'])]));
+  // Mesmo visual da aba Indicadores: rosca pro tipo, barras horizontais
+  // ranqueadas pra marca e filial.
   const gridPerfil = el('div', { class: 'grid grid-3' });
-  gridPerfil.appendChild(donutCard('chart-comite-tipo', d.perfilTipo.chaves, d.perfilTipo.valores, d.perfilTipo.cores, { unidade: 'ativo(s)', total: d.total, centro: 'Ativos' }));
-  gridPerfil.appendChild(chartCard('chart-comite-marca', d.perfilMarca.chaves, d.perfilMarca.valores, d.perfilMarca.cores, { unidade: 'ativo(s)', total: d.total }));
-  gridPerfil.appendChild(chartCard('chart-comite-filial', d.perfilFilial.chaves, d.perfilFilial.valores, d.perfilFilial.cores, { unidade: 'ativo(s)', total: d.total }));
+  const coluna = (titulo, card) => el('div', { class: 'perfil-col' }, [el('h3', { class: 'subsecao-titulo' }, [titulo]), card]);
+  gridPerfil.appendChild(coluna('Por tipo', donutCard('chart-comite-tipo', d.perfilTipo.chaves, d.perfilTipo.valores, d.perfilTipo.cores, { unidade: 'ativo(s)', total: d.total, centro: 'Ativos' })));
+  gridPerfil.appendChild(coluna('Por marca', rankedBarCard('chart-comite-marca', d.perfilMarca.chaves, d.perfilMarca.valores, { unidade: 'ativo(s)', total: d.total, maxRotulo: 20 })));
+  gridPerfil.appendChild(coluna('Por filial', rankedBarCard('chart-comite-filial', d.perfilFilial.chaves, d.perfilFilial.valores, { unidade: 'ativo(s)', total: d.total, maxRotulo: 20 })));
   root.appendChild(gridPerfil);
 
   root.appendChild(el('div', { class: 'section-title' }, [
@@ -172,8 +175,8 @@ async function render() {
     el('span', { class: 'hint' }, [`${d.pendentesTotal} pendente(s) · ${d.regularizadosTotal} regularizado(s)`]),
   ]));
   const gridDesvios = el('div', { class: 'grid grid-2' });
-  gridDesvios.appendChild(donutCard('chart-comite-desvios-cat', d.catChaves.map(c => CATEGORY_LABEL[c] || c), d.catChaves.map(c => d.porCategoria[c]), d.catChaves.map(corDaCategoria), { unidade: 'desvio(s)', total: d.pendentesTotal, centro: 'Pendentes' }));
-  gridDesvios.appendChild(chartCard('chart-comite-desvios-tipo', d.tipoChaves.map(t => TIPO_LABEL[t] || t), d.tipoChaves.map(t => d.porTipo[t]), d.tipoChaves.map(corDaCategoria), { unidade: 'desvio(s)', total: d.pendentesTotal }));
+  gridDesvios.appendChild(coluna('Por categoria', donutCard('chart-comite-desvios-cat', d.catChaves.map(c => CATEGORY_LABEL[c] || c), d.catChaves.map(c => d.porCategoria[c]), d.catChaves.map(corDaCategoria), { unidade: 'desvio(s)', total: d.pendentesTotal, centro: 'Pendentes' })));
+  gridDesvios.appendChild(coluna('Por tipo de desvio', rankedBarCard('chart-comite-desvios-tipo', d.tipoChaves.map(t => TIPO_LABEL[t] || t), d.tipoChaves.map(t => d.porTipo[t]), { unidade: 'desvio(s)', total: d.pendentesTotal })));
   root.appendChild(gridDesvios);
 }
 
@@ -214,8 +217,8 @@ async function exportarPPT(d) {
     s.addText(resumoExecutivo(d), { x: 0.5, y: 1.0, w: 12.3, h: 0.9, fontSize: 13, color: '333333', isTextBox: true, fontFace: 'Calibri' });
 
     const kpis = [
-      ['Acuracidade do estoque', fmtPct(d.acuracidade), `${d.total - d.divergentes} sem divergência de ${d.total}`],
-      ['Rastreabilidade', fmtPct(d.rastreabilidade), `${d.rastreaveis} completos de ${d.total}`],
+      ['Acuracidade do estoque', fmtPct(d.acuracidade), `${fmtNum(d.total - d.divergentes)} sem divergência de ${fmtNum(d.total)}`],
+      ['Rastreabilidade', fmtPct(d.rastreabilidade), `${fmtNum(d.rastreaveis)} completos de ${fmtNum(d.total)}`],
       ['Ativos cadastrados', String(d.total), ''],
     ];
     const wCard = 3.95, gap = 0.2, xStart = 0.5, yKpi = 2.1;
@@ -227,9 +230,9 @@ async function exportarPPT(d) {
     });
 
     const posse = [
-      ['Em estoque livre', fmtPct(d.estoqueLivrePct), `${d.emEstoqueLivre} de ${d.total}`, COR.ok],
-      ['Em assistência técnica', fmtPct(d.assistenciaPct), `${d.emAssistencia} de ${d.total}`, COR.warn],
-      ['Com colaborador vinculado', fmtPct(d.colaboradorPct), `${d.comColaborador} de ${d.total}`, COR.navy],
+      ['Em estoque livre', fmtPct(d.estoqueLivrePct), `${fmtNum(d.emEstoqueLivre)} de ${fmtNum(d.total)}`, COR.ok],
+      ['Em assistência técnica', fmtPct(d.assistenciaPct), `${fmtNum(d.emAssistencia)} de ${fmtNum(d.total)}`, COR.warn],
+      ['Com colaborador vinculado', fmtPct(d.colaboradorPct), `${fmtNum(d.comColaborador)} de ${fmtNum(d.total)}`, COR.navy],
     ];
     const yPosse = 4.3;
     s.addText('Situação da posse', { x: 0.5, y: yPosse - 0.45, w: 8, h: 0.4, fontSize: 15, bold: true, color: COR.navy, isTextBox: true, fontFace: 'Calibri' });

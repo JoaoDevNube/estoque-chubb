@@ -1,6 +1,23 @@
 import { supa, selectAll } from './supa.js';
 import { latestUpload } from './crosscheck.js';
-import { el, fmtPct, fmtDate, diasUteis } from './ui.js';
+import { el, fmtPct, fmtDate, diasUteis, fmtNum } from './ui.js';
+
+// Padrões de todos os gráficos: mesma fonte do app, números no formato
+// brasileiro nos eixos (2.000, não 2,000) e tooltip no mesmo estilo do balão
+// de "como foi calculado".
+if (window.Chart) {
+  const FONTE = getComputedStyle(document.documentElement).getPropertyValue('--font').trim()
+    || "'IBM Plex Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  Chart.defaults.font.family = FONTE;
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = '#5D6070';
+  Chart.defaults.locale = 'pt-BR';
+  Object.assign(Chart.defaults.plugins.tooltip, {
+    backgroundColor: '#1a1a22', titleColor: '#fff', bodyColor: '#E6E7EE',
+    titleFont: { family: FONTE, weight: '600', size: 12 }, bodyFont: { family: FONTE, size: 12 },
+    padding: 10, cornerRadius: 8, boxPadding: 4, displayColors: false, caretSize: 6,
+  });
+}
 
 const chartRefs = new Map(); // canvasId -> instância Chart.js (várias podem coexistir na página)
 
@@ -216,15 +233,15 @@ function buildInventarioBlock(invItens, desvios) {
   const grid = el('div', { class: 'grid grid-3' });
   grid.appendChild(kpiCard('Acuracidade do estoque',
     total ? fmtPct(acuracidade) : '—', tier(acuracidade ?? 0, 95, 90),
-    total ? `${total - divergentes} sem divergência de ${total}` : 'sem lote de inventário',
+    total ? `${fmtNum(total - divergentes)} sem divergência de ${fmtNum(total)}` : 'sem lote de inventário',
     'Meta ≥95% · alerta <90%',
     'Compara o Inventário (aba Base Ativos Notebooks) com as bases de Novos Usuários e Desligamento.\nDesvio: quando o status ou patrimônio de um ativo está divergente entre essas bases (ex.: ativo de colaborador desligado que continua aparecendo no inventário).\nSem desvio: quando o ativo está cadastrado corretamente nessas bases.\nPercentual = itens SEM divergência dividido pelo total de itens do inventário.'));
   grid.appendChild(kpiCard('Rastreabilidade',
     total ? fmtPct(rastreabilidade) : '—', tier(rastreabilidade ?? 0, 95, 90),
-    total ? `${rastreaveis} com patrimônio+local+responsável de ${total}` : '',
+    total ? `${fmtNum(rastreaveis)} com patrimônio+local+responsável de ${fmtNum(total)}` : '',
     'Meta ≥95% · alerta <90%',
     'Base: Inventário (aba Base Ativos Notebooks).\nConta os itens que têm Patrimônio, Filial e Responsável (nome ou LAN ID) preenchidos ao mesmo tempo.\nPercentual = itens completos dividido pelo total de itens do inventário.'));
-  grid.appendChild(kpiCard('Ativos cadastrados', total ? String(total) : '—', 'neutro', '', '',
+  grid.appendChild(kpiCard('Ativos cadastrados', total ? fmtNum(total) : '—', 'neutro', '', '',
     'Base: Inventário (aba Base Ativos Notebooks).\nTotal de linhas do último arquivo de inventário enviado.'));
   wrap.appendChild(grid);
 
@@ -234,13 +251,13 @@ function buildInventarioBlock(invItens, desvios) {
   ]));
   const gridPosse = el('div', { class: 'grid grid-3' });
   gridPosse.appendChild(kpiCard('Em estoque livre', total ? fmtPct(estoqueLivrePct) : '—', 'ok',
-    total ? `${emEstoqueLivre} de ${total}` : '', 'Responsável contém "estoque"',
+    total ? `${fmtNum(emEstoqueLivre)} de ${fmtNum(total)}` : '', 'Responsável contém "estoque"',
     'Base: Inventário (aba Base Ativos Notebooks), campo Responsável Atual.\nConta os itens cujo responsável contém a palavra "estoque" (ex.: "TI / Estoque").\nPercentual = esses itens dividido pelo total do inventário.'));
   gridPosse.appendChild(kpiCard('Em assistência técnica', total ? fmtPct(assistenciaPct) : '—', 'warn',
-    total ? `${emAssistencia} de ${total}` : '', 'Responsável contém "assistência"',
+    total ? `${fmtNum(emAssistencia)} de ${fmtNum(total)}` : '', 'Responsável contém "assistência"',
     'Base: Inventário (aba Base Ativos Notebooks), campo Responsável Atual.\nConta os itens cujo responsável contém "assistência", desde que não contenha "estoque".\nPercentual = esses itens dividido pelo total do inventário.'));
   gridPosse.appendChild(kpiCard('Com colaborador vinculado', total ? fmtPct(colaboradorPct) : '—', 'neutro',
-    total ? `${comColaborador} de ${total}${semResponsavel ? ` · ${semResponsavel} sem responsável informado` : ''}` : '', '',
+    total ? `${fmtNum(comColaborador)} de ${fmtNum(total)}${semResponsavel ? ` · ${fmtNum(semResponsavel)} sem responsável informado` : ''}` : '', '',
     'Base: Inventário (aba Base Ativos Notebooks), campo Responsável Atual.\nConta os itens com responsável preenchido que não entraram nos 2 grupos acima (estoque ou assistência) — ou seja, nome de colaborador.\nPercentual = esses itens dividido pelo total do inventário.'));
   wrap.appendChild(gridPosse);
 
@@ -259,7 +276,6 @@ function buildObservacoesFornecedorBlock(invItens, total) {
   // --- Observações ---
   const porObs = contarPorChave(invItens, 'observacoes');
   const chavesObs = chavesPorValorDesc(porObs);
-  const coresObs = coresParaChavesPorFrequencia(porObs);
 
   // --- Fornecedor (coluna Fornecedor do Inventário) — rosca ficava
   // ilegível com 20+ fornecedores (fatia de 1 ativo = confete). Barra
@@ -274,7 +290,7 @@ function buildObservacoesFornecedorBlock(invItens, total) {
     el('h3', {}, ['Observações']),
     el('span', { class: 'hint' }, ['Coluna Observações do Inventário']),
   ]));
-  wrap.appendChild(chartCard('chart-inv-observacoes', chavesObs, chavesObs.map(c => porObs[c]), chavesObs.map(c => coresObs.get(c)),
+  wrap.appendChild(rankedBarCard('chart-inv-observacoes', chavesObs, chavesObs.map(c => porObs[c]),
     { unidade: 'item(ns)', total,
       tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Observações.\nConta quantos itens têm cada texto nesse campo. Grafias que só mudam acento ou maiúscula (ex.: MANUTENÇÃO e MANUTENÇAO) contam juntas, com a grafia mais usada; vazio vira "Não informado".' }));
   // Cada gráfico com seu título; empilhados porque a lista de fornecedores
@@ -327,9 +343,9 @@ function buildPerfilDoParque(invItens) {
   const chipArea = el('div', {});
   wrap.appendChild(chipArea);
   const gridPerfil = el('div', { class: 'grid grid-3' });
-  const colTipo = el('div', {}, [el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por tipo'])]);
-  const colMarca = el('div', {}, [el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por marca'])]);
-  const colFilial = el('div', {}, [el('h3', { style: 'font-size:13px;margin-bottom:8px' }, ['Por filial'])]);
+  const colTipo = el('div', { class: 'perfil-col' }, [el('h3', { class: 'subsecao-titulo' }, ['Por tipo'])]);
+  const colMarca = el('div', { class: 'perfil-col' }, [el('h3', { class: 'subsecao-titulo' }, ['Por marca'])]);
+  const colFilial = el('div', { class: 'perfil-col' }, [el('h3', { class: 'subsecao-titulo' }, ['Por filial'])]);
   gridPerfil.appendChild(colTipo);
   gridPerfil.appendChild(colMarca);
   gridPerfil.appendChild(colFilial);
@@ -356,8 +372,11 @@ function buildPerfilDoParque(invItens) {
     const mapa = {};
     itens.forEach(it => { const v = valor(it, campo); mapa[v] = (mapa[v] || 0) + 1; });
     const chaves = chavesPorValorDesc(mapa);
+    // Rosca (tipo): cor por categoria. Barras (marca/filial): uma cor só —
+    // o nome já está escrito do lado; a não selecionada fica apagada.
+    const corUnica = cssVar('--navy');
     const cores = chaves.map(c => {
-      const base = coresPorCampo[campo].get(c);
+      const base = tipoGrafico === 'donut' ? coresPorCampo[campo].get(c) : corUnica;
       return (filtro[campo] && filtro[campo] !== c) ? comAlpha(base, 0.25) : base;
     });
     const totalEixo = itens.length;
@@ -367,7 +386,7 @@ function buildPerfilDoParque(invItens) {
     if (tipoGrafico === 'donut') {
       coluna.appendChild(donutCard(canvasId, chaves, chaves.map(c => mapa[c]), cores, { unidade, total: totalEixo, centro, tooltip: tooltipBase, onClick }));
     } else {
-      coluna.appendChild(chartCard(canvasId, chaves, chaves.map(c => mapa[c]), cores, { unidade, total: totalEixo, tooltip: tooltipBase, onClick }));
+      coluna.appendChild(rankedBarCard(canvasId, chaves, chaves.map(c => mapa[c]), { cor: cores, unidade, total: totalEixo, tooltip: tooltipBase, onClick, maxRotulo: 20 }));
     }
   }
 
@@ -530,7 +549,7 @@ function desenharGraficoLinha(canvasId, labels, valores, { unidade = '' } = {}) 
     options: {
       plugins: {
         legend: { display: false },
-        tooltip: { callbacks: { label: (c) => `${c.raw} ${unidade}` } },
+        tooltip: { callbacks: { label: (c) => `${fmtNum(c.raw)} ${unidade}` } },
       },
       scales: {
         y: { beginAtZero: true, ticks: { precision: 0, color: inkMuted }, grid: { color: gridColor, drawTicks: false }, border: { color: axisColor } },
@@ -561,17 +580,17 @@ function buildDesviosBlock(desvios) {
   wrap.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['Desvios e regularização'])]));
   const grid = el('div', { class: 'grid grid-4' });
   grid.appendChild(kpiCard('Regularização', total ? fmtPct(regularizacaoPct) : '—', tier(regularizacaoPct ?? 0, 90, 80),
-    `${regularizados} de ${total} identificados`, 'Meta ≥90% · alerta <80%',
+    `${fmtNum(regularizados)} de ${fmtNum(total)} identificados`, 'Meta ≥90% · alerta <80%',
     'Desvios: divergências encontradas comparando Inventário, Novos Usuários e Desligamento (ex.: ativo desligado que continua no inventário, ou status/patrimônio que não batem).\nPercentual de desvios já identificados que foram marcados como regularizados (corrigidos).'));
   grid.appendChild(kpiCard('Pendências vencidas', abertos.length ? fmtPct(pendentesVencidasPct) : '—', tierInverso(pendentesVencidasPct ?? 0, 5, 10),
-    `${vencidas} vencida(s) de ${abertos.length} aberta(s)`, 'Meta ≤5% · alerta >10%',
+    `${fmtNum(vencidas)} vencida(s) de ${fmtNum(abertos.length)} aberta(s)`, 'Meta ≤5% · alerta >10%',
     'Desvios: divergências entre Inventário, Novos Usuários e Desligamento ainda não corrigidas.\nDos desvios ainda em aberto, conta quantos já passaram do prazo combinado para resolver.\nPercentual = desvios vencidos dividido pelo total de desvios abertos.'));
   grid.appendChild(kpiCard('Tempo médio de regularização', tempoMedio !== null ? tempoMedio.toFixed(1) + ' dias úteis' : '—',
     tempoMedio !== null ? (tempoMedio <= 5 ? 'ok' : tempoMedio > 7 ? 'danger' : 'warn') : '',
     `${tempos.length} regularizado(s) com datas`, 'Meta ≤5 dias · alerta >7 dias',
     'Desvios: divergências entre Inventário, Novos Usuários e Desligamento.\nMédia de dias úteis entre a data em que o desvio foi identificado e a data em que foi corrigido (regularizado).\nConsidera só os desvios já regularizados que têm as duas datas preenchidas.'));
   grid.appendChild(kpiCard('Reincidência', total ? fmtPct(reincidenciaPct) : '—', tierInverso(reincidenciaPct ?? 0, 5, 10),
-    `${reincidentes} de ${total}`, 'Meta ≤5% · alerta >10%',
+    `${fmtNum(reincidentes)} de ${fmtNum(total)}`, 'Meta ≤5% · alerta >10%',
     'Desvios: divergências entre Inventário, Novos Usuários e Desligamento.\nUm desvio é reincidente quando o mesmo serial e tipo de problema já tinha sido corrigido antes e voltou a acontecer.\nPercentual = reincidentes dividido pelo total de desvios.'));
   wrap.appendChild(grid);
   return wrap;
@@ -586,13 +605,13 @@ const valueLabelPlugin = {
     const meta = chart.getDatasetMeta(0);
     ctx.save();
     ctx.fillStyle = cssVar('--text');
-    ctx.font = '600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+    ctx.font = `600 12px ${Chart.defaults.font.family}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     meta.data.forEach((bar, i) => {
       const value = chart.data.datasets[0].data[i];
       if (value === 0 || value == null) return;
-      ctx.fillText(String(value), bar.x, bar.y - 6);
+      ctx.fillText(fmtNum(value), bar.x, bar.y - 6);
     });
     ctx.restore();
   },
@@ -661,7 +680,7 @@ function desenharGraficoBarras(canvasId, labels, values, colors, { unidade, tota
       layout: { padding: { top: 18 } },
       plugins: {
         legend: { display: false },
-        tooltip: { callbacks: { label: (c) => `${c.raw} ${unidade}${total ? ` (${((c.raw / total) * 100).toFixed(0)}% do total)` : ''}` } },
+        tooltip: { callbacks: { label: (c) => `${fmtNum(c.raw)} ${unidade}${total ? ` (${((c.raw / total) * 100).toFixed(0)}% do total)` : ''}` } },
       },
       scales: {
         y: { beginAtZero: true, ticks: { precision: 0, color: inkMuted }, grid: { color: gridColor, drawTicks: false }, border: { color: axisColor } },
@@ -679,7 +698,7 @@ function desenharGraficoBarras(canvasId, labels, values, colors, { unidade, tota
   labels.forEach((label, i) => {
     const item = el('span', { class: 'chart-legend-item' + (onClick ? ' chart-legend-clicavel' : '') }, [
       el('span', { class: 'chart-legend-swatch', style: `background:${colors[i]}` }),
-      `${label} (${values[i]})`,
+      `${label} (${fmtNum(values[i])})`,
     ]);
     if (onClick) item.addEventListener('click', () => onClick(i));
     legendEl.appendChild(item);
@@ -698,12 +717,12 @@ function centerTextPlugin(total, centro) {
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = cssVar('--text');
-      ctx.font = '700 28px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+      ctx.font = `600 28px ${Chart.defaults.font.family}`;
       ctx.textBaseline = 'bottom';
-      ctx.fillText(String(total ?? 0), cx, cy + 4);
+      ctx.fillText(fmtNum(total ?? 0), cx, cy + 4);
       if (centro) {
         ctx.fillStyle = cssVar('--chart-ink-2');
-        ctx.font = '600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+        ctx.font = `500 12px ${Chart.defaults.font.family}`;
         ctx.textBaseline = 'top';
         ctx.fillText(centro, cx, cy + 6);
       }
@@ -735,7 +754,7 @@ function desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total
       cutout: '68%',
       plugins: {
         legend: { display: false },
-        tooltip: { callbacks: { label: (c) => `${c.label}: ${c.raw} ${unidade}${total ? ` (${((c.raw / total) * 100).toFixed(0)}%)` : ''}` } },
+        tooltip: { callbacks: { label: (c) => `${c.label}: ${fmtNum(c.raw)} ${unidade}${total ? ` (${((c.raw / total) * 100).toFixed(0)}%)` : ''}` } },
       },
       ...(onClick ? {
         onClick: (evt, elements) => { if (elements.length) onClick(elements[0].index); },
@@ -749,7 +768,7 @@ function desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total
   labels.forEach((label, i) => {
     const item = el('span', { class: 'chart-legend-item' + (onClick ? ' chart-legend-clicavel' : '') }, [
       el('span', { class: 'chart-legend-swatch', style: `background:${colors[i]}` }),
-      `${label} (${values[i]}${total ? ` · ${((values[i] / total) * 100).toFixed(0)}%` : ''})`,
+      `${label} (${fmtNum(values[i])}${total ? ` · ${((values[i] / total) * 100).toFixed(0)}%` : ''})`,
     ]);
     if (onClick) item.addEventListener('click', () => onClick(i));
     legendEl.appendChild(item);
@@ -765,17 +784,20 @@ function desenharGraficoDonut(canvasId, labels, values, colors, { unidade, total
 // Cor única (não por categoria): aqui a cor não precisa carregar identidade
 // porque o nome já tá escrito por extenso do lado — resolve o "24ª cor
 // ilegível" sem inventar tom novo.
-export function rankedBarCard(canvasId, labels, values, { unidade = '', total = null, tooltip = '', cor = null } = {}) {
+// `cor`: uma cor pra todas as barras, ou uma lista (uma por barra — usado
+// pelo Perfil do parque pra apagar as não selecionadas no cross-filter).
+// `onClick(index)`: barra clicável (cross-filter).
+export function rankedBarCard(canvasId, labels, values, { unidade = '', total = null, tooltip = '', cor = null, onClick = null, maxRotulo = 30 } = {}) {
   const chartWrap = el('div', { class: 'chart-wrap chart-wrap-ranked' }, [el('canvas', { id: canvasId })]);
   const attrs = { class: 'card chart-card' + (tooltip ? ' has-tip' : '') };
   if (tooltip) attrs['data-tip'] = tooltip;
   const card = el('div', attrs, [chartWrap]);
-  queueMicrotask(() => desenharBarraRankeada(canvasId, chartWrap, labels, values, { unidade, total, cor }));
+  queueMicrotask(() => desenharBarraRankeada(canvasId, chartWrap, labels, values, { unidade, total, cor, onClick, maxRotulo }));
   return card;
 }
 
 const ALTURA_LINHA_RANKEADA = 26; // px por item
-const ALTURA_MIN_RANKEADA = 140;
+const ALTURA_MIN_RANKEADA = 84;
 
 function truncaRotulo(label, max = 30) {
   return label.length > max ? label.slice(0, max - 1).trimEnd() + '…' : label;
@@ -788,19 +810,19 @@ const valueLabelPluginHorizontal = {
     const meta = chart.getDatasetMeta(0);
     ctx.save();
     ctx.fillStyle = cssVar('--text');
-    ctx.font = '600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+    ctx.font = `600 12px ${Chart.defaults.font.family}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     meta.data.forEach((bar, i) => {
       const value = chart.data.datasets[0].data[i];
       if (value === 0 || value == null) return;
-      ctx.fillText(String(value), bar.x + 6, bar.y);
+      ctx.fillText(fmtNum(value), bar.x + 6, bar.y);
     });
     ctx.restore();
   },
 };
 
-function desenharBarraRankeada(canvasId, chartWrap, labels, values, { unidade, total, cor }) {
+function desenharBarraRankeada(canvasId, chartWrap, labels, values, { unidade, total, cor, onClick = null, maxRotulo = 30 }) {
   let ctx = document.getElementById(canvasId);
   if (!ctx) return;
   if (chartRefs.has(canvasId)) chartRefs.get(canvasId).destroy();
@@ -814,34 +836,39 @@ function desenharBarraRankeada(canvasId, chartWrap, labels, values, { unidade, t
   const altura = Math.max(ALTURA_MIN_RANKEADA, labels.length * ALTURA_LINHA_RANKEADA + 30);
   chartWrap.style.height = altura + 'px';
 
-  const gridColor = cssVar('--chart-grid');
   const axisColor = cssVar('--chart-axis');
-  const inkMuted = cssVar('--chart-ink-2');
+  const inkMuted = cssVar('--text-muted');
   const corBarra = cor || cssVar('--navy');
   const rotulosCompletos = labels.map(l => String(l));
-  const rotulosCurtos = rotulosCompletos.map(l => truncaRotulo(l));
+  const rotulosCurtos = rotulosCompletos.map(l => truncaRotulo(l, maxRotulo));
 
   const chart = new Chart(ctx, {
     type: 'bar',
-    data: { labels: rotulosCurtos, datasets: [{ data: values, backgroundColor: corBarra, barThickness: 16, borderRadius: { topRight: 4, bottomRight: 4 }, borderSkipped: 'left' }] },
+    data: { labels: rotulosCurtos, datasets: [{ data: values, backgroundColor: corBarra, hoverBackgroundColor: corBarra, barThickness: 16, borderRadius: { topRight: 4, bottomRight: 4 }, borderSkipped: 'left' }] },
     plugins: [valueLabelPluginHorizontal],
     options: {
       indexAxis: 'y',
       maintainAspectRatio: false,
-      layout: { padding: { right: 36 } },
+      layout: { padding: { right: 44 } },
       plugins: {
         legend: { display: false },
         tooltip: {
           callbacks: {
             title: (items) => rotulosCompletos[items[0].dataIndex],
-            label: (c) => `${c.raw} ${unidade}${total ? ` (${((c.raw / total) * 100).toFixed(0)}% do total)` : ''}`,
+            label: (c) => `${fmtNum(c.raw)} ${unidade}${total ? ` (${((c.raw / total) * 100).toFixed(0)}% do total)` : ''}`,
           },
         },
       },
+      // Cada barra já traz o número na ponta — eixo de contagem e grade
+      // seriam só ruído aqui.
       scales: {
-        x: { beginAtZero: true, ticks: { precision: 0, color: inkMuted }, grid: { color: gridColor, drawTicks: false }, border: { color: axisColor } },
-        y: { ticks: { color: inkMuted, autoSkip: false }, grid: { display: false }, border: { color: axisColor } },
+        x: { display: false, beginAtZero: true },
+        y: { ticks: { color: inkMuted, autoSkip: false, font: { size: 12 } }, grid: { display: false }, border: { color: axisColor } },
       },
+      ...(onClick ? {
+        onClick: (evt, elements) => { if (elements.length) onClick(elements[0].index); },
+        onHover: (evt, elements) => { evt.native.target.style.cursor = elements.length ? 'pointer' : 'default'; },
+      } : {}),
     },
   });
   chartRefs.set(canvasId, chart);
@@ -858,22 +885,6 @@ export function coresParaChavesAbertas(chaves) {
   return mapa;
 }
 
-// Mesma ideia, mas dá o slot de cor pras categorias com MAIS ocorrências,
-// não pra quem vem primeiro em ordem alfabética. Em campo de texto livre com
-// muita cardinalidade (Observações, Alerta_Auditoria), a ordem alfabética
-// podia jogar as categorias GRANDES (ex.: "OK", 90%+ dos itens) pro slot 9+
-// (cinza) só porque o texto delas vem depois de um monte de categoria rara
-// — rosca/barra ficava toda cinza, escondendo exatamente o que mais pesa.
-// Aqui quem domina o volume sempre pega cor de verdade; a cauda longa
-// (fatias quase invisíveis de qualquer jeito) que compartilha o cinza.
-function coresParaChavesPorFrequencia(mapaContagem) {
-  const slots = ['--cat-1', '--cat-2', '--cat-3', '--cat-4', '--cat-5', '--cat-6', '--cat-7', '--cat-8'];
-  const porFrequencia = Object.keys(mapaContagem)
-    .sort((a, b) => mapaContagem[b] - mapaContagem[a] || a.localeCompare(b, 'pt-BR'));
-  const mapa = new Map();
-  porFrequencia.forEach((chave, i) => mapa.set(chave, cssVar(i < slots.length ? slots[i] : '--chart-axis')));
-  return mapa;
-}
 
 function buildGovernancaBlock(desvios) {
   const comJustificativa = desvios.filter(d => d.justificativa);
@@ -888,10 +899,10 @@ function buildGovernancaBlock(desvios) {
   wrap.appendChild(el('div', { class: 'section-title' }, [el('h2', {}, ['4. Qualidade das justificativas e governança'])]));
   const grid = el('div', { class: 'grid grid-4' });
   grid.appendChild(kpiCard('Justificativas com evidências', comJustificativa.length ? fmtPct(evidenciasPct) : '—', tier(evidenciasPct ?? 0, 95, 90),
-    `${comEvidencia.length} de ${comJustificativa.length} justificadas`, 'Meta ≥95% · alerta <90%',
+    `${fmtNum(comEvidencia.length)} de ${fmtNum(comJustificativa.length)} justificadas`, 'Meta ≥95% · alerta <90%',
     'Desvios: divergências entre Inventário, Novos Usuários e Desligamento.\nDos desvios que têm uma justificativa escrita, conta quantos também têm um link de evidência anexado.\nPercentual = com evidência dividido pelo total que tem justificativa.'));
   grid.appendChild(kpiCard('Aprovação das justificativas', avaliados.length ? fmtPct(aprovacaoPct) : '—', tier(aprovacaoPct ?? 0, 90, 80),
-    `${aprovados.length} de ${avaliados.length} avaliadas`, 'Meta ≥90% · alerta <80%',
+    `${fmtNum(aprovados.length)} de ${fmtNum(avaliados.length)} avaliadas`, 'Meta ≥90% · alerta <80%',
     'Desvios: divergências entre Inventário, Novos Usuários e Desligamento.\nDos desvios que a Chubb já avaliou, conta quantos foram aprovados.\nPercentual = aprovados dividido pelo total já avaliado.'));
   grid.appendChild(kpiCard('Movimentações no prazo', '—', '', '', 'Precisa de SLA por tipo de movimentação definido com a Chubb — ainda não configurado.',
     'Ainda sem dados: falta combinar com a Chubb um prazo (SLA) por tipo de movimentação para dar pra calcular este indicador.'));
@@ -932,10 +943,10 @@ function buildManuaisBlock(emprestimos, checklist, cronogramaRows) {
     cron ? `${cron.equipamentos_auditados} de ${cron.equipamentos_previstos} (${cron.periodo})` : '', 'Meta ≥95% do planejado',
     'Base: cronograma de auditoria (preenchido manualmente), registro mais recente.\nPercentual = equipamentos já auditados dividido pelos equipamentos previstos no período.'));
   grid.appendChild(kpiCard('Controle de empréstimos', emprestimos.length ? fmtPct(emprestimosPct) : '—', tier(emprestimosPct ?? 0, 95, 90),
-    `${completos} de ${emprestimos.length} com registro completo`, 'Meta ≥95% · alerta <90%',
+    `${fmtNum(completos)} de ${fmtNum(emprestimos.length)} com registro completo`, 'Meta ≥95% · alerta <90%',
     'Base: tabela de Empréstimos (preenchida manualmente).\nPercentual de empréstimos que têm o registro completo preenchido.'));
   grid.appendChild(kpiCard('Devoluções no prazo', devolvidas ? fmtPct(devolucaoPct) : '—', tier(devolucaoPct ?? 0, 90, 80),
-    `${devolvidasNoPrazo} de ${devolvidas} devolvidas no prazo`, 'Meta ≥90% · alerta <80%',
+    `${fmtNum(devolvidasNoPrazo)} de ${fmtNum(devolvidas)} devolvidas no prazo`, 'Meta ≥90% · alerta <80%',
     'Base: tabela de Empréstimos (preenchida manualmente).\nDos empréstimos já devolvidos que tinham data prevista de devolução, conta quantos foram devolvidos até essa data.\nPercentual = devolvidos no prazo dividido pelo total devolvido com previsão.'));
   grid.appendChild(kpiCard('Conformidade do armazenamento', checklist.length ? fmtPct(armazenamentoPct) : '—',
     armazenamentoCriticoFalho ? 'danger' : tier(armazenamentoPct ?? 0, 95, 90),
@@ -1033,10 +1044,10 @@ function buildComplementaresBlock(garantiaItens, furtoItens, cabosItens) {
   const coberturaPct = totalGarantia ? (comCobertura / totalGarantia) * 100 : null;
 
   const grid1 = el('div', { class: 'grid grid-3' });
-  grid1.appendChild(kpiCard('Casos de garantia', totalGarantia ? String(totalGarantia) : '—', 'neutro', '', '',
+  grid1.appendChild(kpiCard('Casos de garantia', totalGarantia ? fmtNum(totalGarantia) : '—', 'neutro', '', '',
     'Base: Inventário, aba Garantia (dentro do mesmo arquivo enviado).\nTotal de linhas do último envio dessa aba.'));
   grid1.appendChild(kpiCard('Com cobertura do fabricante', totalGarantia ? fmtPct(coberturaPct) : '—',
-    tier(coberturaPct ?? 0, 60, 30), `${comCobertura} de ${totalGarantia}`, '',
+    tier(coberturaPct ?? 0, 60, 30), `${fmtNum(comCobertura)} de ${fmtNum(totalGarantia)}`, '',
     'Base: aba Garantia, campo "Cobertura Garantia?".\nPercentual de casos marcados como "Sim" nesse campo.'));
   grid1.appendChild(kpiCard('Custo fora de garantia', totalGarantia ? custoForaGarantia.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—',
     custoForaGarantia > 0 ? 'warn' : 'ok', '', 'Soma do campo Custo quando não há cobertura',
@@ -1058,13 +1069,13 @@ function buildComplementaresBlock(garantiaItens, furtoItens, cabosItens) {
   const baixaPct = totalFurto ? (comBaixa / totalFurto) * 100 : null;
 
   const grid2 = el('div', { class: 'grid grid-3' });
-  grid2.appendChild(kpiCard('Casos de furto', totalFurto ? String(totalFurto) : '—', 'neutro', '', '',
+  grid2.appendChild(kpiCard('Casos de furto', totalFurto ? fmtNum(totalFurto) : '—', 'neutro', '', '',
     'Base: Inventário, aba Furto (dentro do mesmo arquivo enviado).\nTotal de linhas do último envio dessa aba.'));
   grid2.appendChild(kpiCard('Considerados evitáveis', totalFurto ? fmtPct(evitavelPct) : '—',
-    tierInverso(evitavelPct ?? 0, 30, 60), `${evitaveis} de ${totalFurto}`, '',
+    tierInverso(evitavelPct ?? 0, 30, 60), `${fmtNum(evitaveis)} de ${fmtNum(totalFurto)}`, '',
     'Base: aba Furto, campo "Evitável?".\nPercentual de casos marcados como "Sim" nesse campo.'));
   grid2.appendChild(kpiCard('Com baixa patrimonial realizada', totalFurto ? fmtPct(baixaPct) : '—',
-    tier(baixaPct ?? 0, 90, 70), `${comBaixa} de ${totalFurto}`, '',
+    tier(baixaPct ?? 0, 90, 70), `${fmtNum(comBaixa)} de ${fmtNum(totalFurto)}`, '',
     'Base: aba Furto, campo "Baixa Realizada?".\nPercentual de casos marcados como "Sim" nesse campo.'));
   wrap.appendChild(grid2);
 
