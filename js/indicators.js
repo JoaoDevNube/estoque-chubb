@@ -85,6 +85,14 @@ async function render() {
       itensDoLote('cabos_itens', upCabos),
     ]);
 
+    // Mesma categoria digitada de jeitos diferentes ("MANUTENÇÃO" x
+    // "MANUTENÇAO", "Disponível" x "DISPONÍVEL") vira uma só — vale pra
+    // filtros, gráficos e contagens daqui pra baixo.
+    unificarGrafias(invItens, CAMPOS_TEXTO_INVENTARIO);
+    unificarGrafias(garantiaItens, ['motivo']);
+    unificarGrafias(furtoItens, ['motivo']);
+    unificarGrafias(cabosItens, ['setor']);
+
     root.innerHTML = '';
 
     const invBlockContainer = el('div');
@@ -268,7 +276,7 @@ function buildObservacoesFornecedorBlock(invItens, total) {
   ]));
   wrap.appendChild(chartCard('chart-inv-observacoes', chavesObs, chavesObs.map(c => porObs[c]), chavesObs.map(c => coresObs.get(c)),
     { unidade: 'item(ns)', total,
-      tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Observações.\nConta quantos itens têm cada texto exato nesse campo, como veio na planilha; vazio vira "Não informado".' }));
+      tooltip: 'Base: Inventário (aba Base Ativos Notebooks), campo Observações.\nConta quantos itens têm cada texto nesse campo. Grafias que só mudam acento ou maiúscula (ex.: MANUTENÇÃO e MANUTENÇAO) contam juntas, com a grafia mais usada; vazio vira "Não informado".' }));
   // Cada gráfico com seu título; empilhados porque a lista de fornecedores
   // cresce em altura conforme a quantidade de fornecedores distintos.
   wrap.appendChild(el('div', { class: 'section-title' }, [
@@ -936,6 +944,47 @@ function buildManuaisBlock(emprestimos, checklist, cronogramaRows) {
     'Base: checklist de Armazenamento (preenchido manualmente), última vistoria registrada.\nPercentual de itens marcados como conformes nessa vistoria.'));
   wrap.appendChild(grid);
   return wrap;
+}
+
+// Campos de texto livre do Inventário que viram categoria em filtro/gráfico.
+export const CAMPOS_TEXTO_INVENTARIO = ['tipo', 'marca', 'modelo', 'filial', 'status', 'observacoes', 'fornecedor'];
+
+function chaveDeGrafia(v) {
+  return v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+}
+
+function qtdAcentos(v) {
+  return (v.normalize('NFD').match(/[\u0300-\u036f]/g) || []).length;
+}
+
+// Junta grafias que só diferem em acento, maiúscula/minúscula ou espaço
+// sobrando, reescrevendo cada item com a grafia mais usada do grupo (empate:
+// a acentuada, que costuma ser a correta). Muda os itens no lugar — são
+// cópias recém-buscadas do banco, nada é gravado de volta.
+export function unificarGrafias(itens, campos) {
+  campos.forEach(campo => {
+    const grupos = new Map(); // chave sem acento -> Map(grafia -> contagem)
+    const limpo = (it) => (it[campo] ?? '').toString().replace(/\s+/g, ' ').trim();
+    itens.forEach(it => {
+      const v = limpo(it);
+      if (!v) return;
+      const chave = chaveDeGrafia(v);
+      if (!grupos.has(chave)) grupos.set(chave, new Map());
+      const g = grupos.get(chave);
+      g.set(v, (g.get(v) || 0) + 1);
+    });
+    const canonica = new Map();
+    grupos.forEach((g, chave) => {
+      const melhor = [...g.entries()].sort((a, b) =>
+        b[1] - a[1] || qtdAcentos(b[0]) - qtdAcentos(a[0]) || a[0].localeCompare(b[0], 'pt-BR'))[0][0];
+      canonica.set(chave, melhor);
+    });
+    itens.forEach(it => {
+      const v = limpo(it);
+      if (v) it[campo] = canonica.get(chaveDeGrafia(v));
+    });
+  });
+  return itens;
 }
 
 function contarPorChave(itens, campo) {

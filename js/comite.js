@@ -9,6 +9,7 @@ import { el, fmtPct, fmtDateTime } from './ui.js';
 import {
   chartCard, donutCard, contarPorChaveNormalizada, chavesPorValorDesc,
   coresParaChavesAbertas, corDaCategoria, CATEGORY_LABEL,
+  unificarGrafias, CAMPOS_TEXTO_INVENTARIO,
 } from './indicators.js';
 import { STATUS_LABEL, TIPO_LABEL } from './desvios.js';
 
@@ -43,6 +44,7 @@ async function calcularDados() {
     ? await selectAll((from, to) => supa.from('inventario_itens').select('*').eq('upload_id', upInv.id).range(from, to))
     : [];
   const desvios = await selectAll((from, to) => supa.from('desvios').select('*').range(from, to));
+  unificarGrafias(invItens, CAMPOS_TEXTO_INVENTARIO); // mesmas grafias unificadas da aba Indicadores
 
   const total = invItens.length;
   const serialsComDesvioAberto = new Set(
